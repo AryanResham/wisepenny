@@ -24,13 +24,19 @@ class InboxReader(
     private val appPrefs: AppPrefs,
 ) {
 
-    // first run only: walk the recent past so the app starts with history instead of nothing
-    suspend fun backfill(): AppResult<Int> = readAndSchedule(oldestReadableTime())
+    // first run only: walk the recent past so the app starts with history instead of nothing.
+    // marks itself done only on success, so a run without READ_SMS yet is retried next launch
+    suspend fun backfill(): AppResult<Int> {
+        val result = readAndSchedule(oldestReadableTime())
+        if (result is AppResult.Success) appPrefs.setBackfillDone(true)
+        return result
+    }
 
     // every launch: pick up what arrived while the app was not running to receive it
     suspend fun catchUp(): AppResult<Int> {
-        // before onboarding the read mark is still 0, and catching up would scan the whole inbox
-        if (!appPrefs.isBackfillDone()) return AppResult.Success(0)
+        // granting permissions outside onboarding skips the Done button, so the history import
+        // has to be able to start itself or it never happens at all
+        if (!appPrefs.isBackfillDone()) return backfill()
         return readAndSchedule(maxOf(appPrefs.getLastSeenSmsAt(), oldestReadableTime()))
     }
 
