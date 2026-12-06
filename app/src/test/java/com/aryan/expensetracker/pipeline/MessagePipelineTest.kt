@@ -33,6 +33,10 @@ private const val A_MODEL_TRANSACTION = """
  "referenceNumber":"REF123","accountTail":"XX9876"}
 """
 
+private const val A_CARD_MESSAGE = "Spent Rs.250.00 From HDFC Bank Card x1234 At Some Shop On 2026-12-05:10:30:00"
+private const val A_CREDIT_MESSAGE =
+    "HDFC Bank: Rs.600.00 credited to a/c XX0904 on 05-12-26 by a/c linked to VPA ravi@okhdfc (UPI Ref No 123456789012)"
+
 // bank dates must land inside the dedup lookback, so "today" is written the way HDFC writes it
 private val TODAY: String = DateTimeFormatter.ofPattern("dd/MM/yy")
     .format(LocalDate.now(ZoneId.of(AppConfig.BANK_TIME_ZONE)))
@@ -109,6 +113,47 @@ class MessagePipelineTest {
         assertEquals("upi_sent", saved.templateId)
         assertEquals("SOME SHOP", saved.payeeNormalized)
         assertEquals(SHARED_REFERENCE, saved.referenceNumber)
+    }
+
+    @Test
+    fun aSentMessageIsSavedAsSpentUpiFromSms() = runTest {
+        pipelineWith(anyClient()).process(message(body = sentMessage("287.00", "0904")))
+
+        val saved = transactionDao.rows.single()
+        assertEquals(AppConfig.TYPE_SPENT, saved.type)
+        assertEquals("UPI", saved.method)
+        assertEquals(AppConfig.ENTRY_SMS, saved.entrySource)
+    }
+
+    @Test
+    fun aCardMessageIsSavedWithTheCardMethod() = runTest {
+        pipelineWith(anyClient()).process(message(body = A_CARD_MESSAGE))
+
+        val saved = transactionDao.rows.single()
+        assertEquals("card_spent", saved.templateId)
+        assertEquals("Card", saved.method)
+        assertEquals(AppConfig.ENTRY_SMS, saved.entrySource)
+    }
+
+    @Test
+    fun aCreditMessageIsSavedAsReceived() = runTest {
+        pipelineWith(anyClient()).process(message(body = A_CREDIT_MESSAGE))
+
+        val saved = transactionDao.rows.single()
+        assertEquals(AppConfig.DIRECTION_CREDIT, saved.direction)
+        assertEquals(AppConfig.TYPE_RECEIVED, saved.type)
+        assertEquals("UPI", saved.method)
+        assertEquals(AppConfig.ENTRY_SMS, saved.entrySource)
+    }
+
+    @Test
+    fun aModelReadRowHasNoMethod() = runTest {
+        pipelineWith(anyClient()).process(message())
+
+        val saved = transactionDao.rows.single()
+        assertNull(saved.templateId)
+        assertNull(saved.method)
+        assertEquals(AppConfig.ENTRY_SMS, saved.entrySource)
     }
 
     @Test
@@ -189,6 +234,22 @@ class MessagePipelineTest {
         // the superseded message keeps a mark of its own, so its re-delivery stays ignored
         assertEquals(AppConfig.PROCESSED_SUPERSEDED, processedMessageDao.records[MESSAGE_HASH]?.outcome)
         assertEquals(AppConfig.PROCESSED_SAVED, processedMessageDao.records["hash-two"]?.outcome)
+    }
+
+    @Test
+    fun aReplaceKeepsTheUsersRetypedTransfer() = runTest {
+        pipelineWith(anyClient()).process(message(body = sentMessage("250.00", "0904")))
+        val decided = transactionDao.rows.single()
+            .copy(type = AppConfig.TYPE_TRANSFER, tag = "Travel", description = "work trip")
+        transactionDao.update(decided)
+
+        pipelineWith(anyClient()).process(message(body = sentMessage("300.00", "1111"), hash = "hash-two"))
+
+        val row = transactionDao.rows.single()
+        assertEquals(30000L, row.amountPaise)
+        assertEquals(AppConfig.TYPE_TRANSFER, row.type)
+        assertEquals("Travel", row.tag)
+        assertEquals("work trip", row.description)
     }
 
     @Test

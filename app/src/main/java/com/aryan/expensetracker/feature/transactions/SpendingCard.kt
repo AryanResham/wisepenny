@@ -17,7 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.money.formatRupees
-import com.aryan.expensetracker.core.money.formatSignedRupees
+import com.aryan.expensetracker.core.money.formatTypedRupees
 import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.formatMonthName
 import com.aryan.expensetracker.feature.common.tabularStyle
@@ -63,5 +63,5 @@ private fun CardFigure(label: String, value: String, modifier: Modifier) {
 // a plus only on money that actually came in; zero is just zero
 private fun receivedText(receivedPaise: Long): String {
     if (receivedPaise <= 0L) return formatRupees(0L)
-    return formatSignedRupees(receivedPaise, AppConfig.DIRECTION_CREDIT)
+    return formatTypedRupees(receivedPaise, AppConfig.TYPE_RECEIVED)
 }

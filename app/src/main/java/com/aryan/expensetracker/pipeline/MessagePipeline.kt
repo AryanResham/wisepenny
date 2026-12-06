@@ -7,6 +7,7 @@ import com.aryan.expensetracker.core.db.entity.ProcessedMessageEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.net.NetworkChecker
 import com.aryan.expensetracker.feature.transactions.TransactionDao
+import com.aryan.expensetracker.feature.transactions.methodLabelOf
 import com.aryan.expensetracker.pipeline.capture.ProcessedMessageDao
 import com.aryan.expensetracker.pipeline.extraction.ExtractionOutcome
 import com.aryan.expensetracker.pipeline.extraction.LlmFallbackExtractor
@@ -163,7 +164,14 @@ class MessagePipeline(
         longitude = message.longitude,
         rawMessage = message.body,
         messageHash = message.messageHash,
+        type = typeFor(draft.direction),
+        method = methodLabelOf(draft.templateId),
+        entrySource = AppConfig.ENTRY_SMS,
     )
+
+    // the bank's direction gives the starting type; the user can re-type the row later without touching direction
+    private fun typeFor(direction: String): String =
+        if (direction == AppConfig.DIRECTION_CREDIT) AppConfig.TYPE_RECEIVED else AppConfig.TYPE_SPENT
 
     private suspend fun recordProcessed(messageHash: String, outcome: String, transactionId: Long?) {
         processedMessageDao.insert(

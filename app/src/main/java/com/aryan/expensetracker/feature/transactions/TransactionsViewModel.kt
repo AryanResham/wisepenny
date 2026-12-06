@@ -3,11 +3,12 @@ package com.aryan.expensetracker.feature.transactions
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.PayeeRuleEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.monthStartMillis
+import com.aryan.expensetracker.feature.common.sumReceivedPaise
+import com.aryan.expensetracker.feature.common.sumSpentPaise
 import com.aryan.expensetracker.pipeline.capture.PendingMessageDao
 import com.aryan.expensetracker.pipeline.tagging.PayeeRuleDao
 import java.time.YearMonth
@@ -103,8 +104,8 @@ class TransactionsViewModel(
     ) { month, rows, pendingCount, lastSeenSmsAt ->
         MonthSummary(
             month = month,
-            spentPaise = sumByDirection(rows, AppConfig.DIRECTION_DEBIT),
-            receivedPaise = sumByDirection(rows, AppConfig.DIRECTION_CREDIT),
+            spentPaise = sumSpentPaise(rows),
+            receivedPaise = sumReceivedPaise(rows),
             lastSmsAt = lastSeenSmsAt,
             pendingCount = pendingCount,
         )
@@ -241,13 +242,4 @@ class TransactionsViewModel(
         .replace(LIKE_ESCAPE, LIKE_ESCAPE + LIKE_ESCAPE)
         .replace("%", LIKE_ESCAPE + "%")
         .replace("_", LIKE_ESCAPE + "_")
-
-    // totals come from the rows already on screen, so there is no SUM query to drift from them
-    private fun sumByDirection(rows: List<TransactionEntity>, direction: String): Long {
-        var total = 0L
-        for (row in rows) {
-            if (row.direction == direction) total += row.amountPaise
-        }
-        return total
-    }
 }

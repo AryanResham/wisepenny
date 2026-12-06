@@ -17,7 +17,10 @@ class LogFiltersTest {
         testRow(id, paise, "SHOP", day, tag = tag)
 
     private fun credit(id: Long, paise: Long = 100, tag: String? = null): TransactionEntity =
-        debit(id, paise, tag = tag).copy(direction = AppConfig.DIRECTION_CREDIT)
+        debit(id, paise, tag = tag).copy(direction = AppConfig.DIRECTION_CREDIT, type = AppConfig.TYPE_RECEIVED)
+
+    private fun transfer(id: Long, paise: Long = 100, tag: String? = null): TransactionEntity =
+        debit(id, paise, tag = tag).copy(type = AppConfig.TYPE_TRANSFER)
 
     private val december = YearMonth.of(2026, 12)
 
@@ -34,6 +37,19 @@ class LogFiltersTest {
     }
 
     @Test
+    fun receivedFollowsTheTypeNotTheDirection() {
+        val retypedReceived = debit(1).copy(type = AppConfig.TYPE_RECEIVED)
+        val retypedSpent = credit(2).copy(type = AppConfig.TYPE_SPENT)
+        assertEquals(listOf(retypedReceived), filterRows(listOf(retypedReceived, retypedSpent), LogFilter.RECEIVED))
+    }
+
+    @Test
+    fun untaggedDropsAnUntaggedTransfer() {
+        val untagged = debit(1)
+        assertEquals(listOf(untagged), filterRows(listOf(untagged, transfer(2)), LogFilter.UNTAGGED))
+    }
+
+    @Test
     fun untaggedKeepsUntaggedRowsOfBothDirections() {
         val untaggedDebit = debit(1)
         val untaggedCredit = credit(2)
@@ -45,6 +61,11 @@ class LogFiltersTest {
     fun untaggedCountInCurrentMonth() {
         val rows = listOf(debit(1), debit(2, tag = "Food"), credit(3))
         assertEquals(2, countUntaggedThisMonth(rows, december, december))
+    }
+
+    @Test
+    fun untaggedCountIgnoresTransfers() {
+        assertEquals(1, countUntaggedThisMonth(listOf(debit(1), transfer(2)), december, december))
     }
 
     @Test
@@ -81,9 +102,14 @@ class LogFiltersTest {
     }
 
     @Test
-    fun daySpendCountsOnlyDebits() {
-        val rows = listOf(debit(1, 129_900), debit(2, 50_000), credit(3, 60_000))
-        assertEquals(179_900L, daySpendPaise(rows))
+    fun daySpendCountsSharesAndSkipsCreditsAndTransfers() {
+        val rows = listOf(
+            debit(1, 129_900),
+            debit(2, 100_000).copy(yourSharePaise = 25_000),
+            credit(3, 60_000),
+            transfer(4, 50_000),
+        )
+        assertEquals(154_900L, daySpendPaise(rows))
     }
 
     @Test

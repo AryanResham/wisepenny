@@ -57,4 +57,11 @@ class MoneyTest {
         assertEquals("−₹1,299", formatSignedRupees(129_900L, AppConfig.DIRECTION_DEBIT))
         assertEquals("+₹600", formatSignedRupees(60_000L, AppConfig.DIRECTION_CREDIT))
     }
+
+    @Test
+    fun signsRupeesByType() {
+        assertEquals("−₹86", formatTypedRupees(8_600L, AppConfig.TYPE_SPENT))
+        assertEquals("+₹600", formatTypedRupees(60_000L, AppConfig.TYPE_RECEIVED))
+        assertEquals("₹500", formatTypedRupees(50_000L, AppConfig.TYPE_TRANSFER))
+    }
 }

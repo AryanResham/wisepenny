@@ -47,6 +47,34 @@ class AgentToolsTest {
     }
 
     @Test
+    fun `a transfer is never returned to the model`() = runTest {
+        transactionDao.rows.add(
+            testRow(1, 45000, "WALLET", "2026-10-17").copy(type = AppConfig.TYPE_TRANSFER)
+        )
+        transactionDao.rows.add(testRow(2, 12000, "UBER", "2026-10-17"))
+
+        val response = tools.findTransactions(arguments("""{"from":"2026-10-01","to":"2026-10-31"}"""))
+
+        assertFalse(response.contains("WALLET"))
+        assertTrue(response.contains("UBER"))
+    }
+
+    @Test
+    fun `a split spend reports only the users share and a credit reports positive`() = runTest {
+        transactionDao.rows.add(testRow(1, 100_000, "DINNER", "2026-10-17").copy(yourSharePaise = 40_000))
+        transactionDao.rows.add(
+            testRow(2, 60_000, "RAVI", "2026-10-16")
+                .copy(direction = AppConfig.DIRECTION_CREDIT, type = AppConfig.TYPE_RECEIVED)
+        )
+
+        val response = tools.findTransactions(arguments("""{"from":"2026-10-01","to":"2026-10-31"}"""))
+
+        val rows = json.parseToJsonElement(response).jsonObject["rows"]!!.jsonArray
+        assertEquals("-400.00", rows[0].jsonObject["amount"].toString().trim('"'))
+        assertEquals("600.00", rows[1].jsonObject["amount"].toString().trim('"'))
+    }
+
+    @Test
     fun `a date range excludes what falls outside it`() = runTest {
         transactionDao.rows.add(testRow(1, 45000, "SWIGGY", "2026-10-17"))
         transactionDao.rows.add(testRow(2, 12000, "UBER", "2026-09-30"))

@@ -25,17 +25,17 @@ interface TransactionDao {
     )
     fun observeSearch(query: String): Flow<List<TransactionEntity>>
 
-    // the chat tools filter in sqlite, so one question costs its own rows and never the whole table
+    // transfers move money between bank and wallet, so the model never sees them as spending
     @Query(
         "SELECT * FROM transactions WHERE occurredAt BETWEEN :from AND :to " +
-            "AND (:tag IS NULL OR tag = :tag) ORDER BY occurredAt DESC LIMIT :limit"
+            "AND type != 'TRANSFER' AND (:tag IS NULL OR tag = :tag) ORDER BY occurredAt DESC LIMIT :limit"
     )
     suspend fun findForAgent(from: Long, to: Long, tag: String?, limit: Int): List<TransactionEntity>
 
     @Query(
         "SELECT * FROM transactions WHERE (payeeRaw LIKE '%' || :query || '%' " +
             "OR description LIKE '%' || :query || '%') AND occurredAt BETWEEN :from AND :to " +
-            "ORDER BY occurredAt DESC LIMIT :limit"
+            "AND type != 'TRANSFER' ORDER BY occurredAt DESC LIMIT :limit"
     )
     suspend fun searchForAgent(
         query: String,

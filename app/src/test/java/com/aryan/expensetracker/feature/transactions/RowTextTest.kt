@@ -14,9 +14,9 @@ class RowTextTest {
 
     private val fixedTime = LocalDateTime.of(2026, 12, 5, 14, 15).atZone(TEST_ZONE).toInstant().toEpochMilli()
 
-    private fun row(payee: String, description: String? = null, templateId: String? = "upi_sent") =
+    private fun row(payee: String, description: String? = null, method: String? = AppConfig.METHOD_UPI) =
         testRow(1, 129_900, payee, "2026-12-05", description = description)
-            .copy(templateId = templateId, occurredAt = fixedTime)
+            .copy(method = method, occurredAt = fixedTime)
 
     @Test
     fun descriptionBeatsPayee() {
@@ -76,8 +76,24 @@ class RowTextTest {
 
     @Test
     fun metaLineJoinsMethodSourceAndTime() {
-        assertEquals("UPI · SMS · 2:15 PM", metaLineOf(row("AMAZON", templateId = "upi_sent"), TEST_ZONE))
-        assertEquals("Card · SMS · 2:15 PM", metaLineOf(row("AMAZON", templateId = "card_spent"), TEST_ZONE))
-        assertEquals("SMS · 2:15 PM", metaLineOf(row("AMAZON", templateId = null), TEST_ZONE))
+        assertEquals("UPI · SMS · 2:15 PM", metaLineOf(row("AMAZON", method = AppConfig.METHOD_UPI), TEST_ZONE))
+        assertEquals("Card · SMS · 2:15 PM", metaLineOf(row("AMAZON", method = AppConfig.METHOD_CARD), TEST_ZONE))
+        assertEquals("SMS · 2:15 PM", metaLineOf(row("AMAZON", method = null), TEST_ZONE))
+    }
+
+    @Test
+    fun metaLineNamesCashAndManualEntries() {
+        val cash = row("AMAZON", method = null).copy(entrySource = AppConfig.ENTRY_CASH)
+        val manual = row("AMAZON", method = null).copy(isManual = true)
+        assertEquals("Cash · 2:15 PM", metaLineOf(cash, TEST_ZONE))
+        assertEquals("Bank · added by you · 2:15 PM", metaLineOf(manual, TEST_ZONE))
+    }
+
+    @Test
+    fun pillShowsTransferThenTagThenNothing() {
+        val tagged = row("AMAZON").copy(tag = "Food")
+        assertEquals("Transfer", pillTagOf(tagged.copy(type = AppConfig.TYPE_TRANSFER)))
+        assertEquals("Food", pillTagOf(tagged))
+        assertNull(pillTagOf(row("AMAZON")))
     }
 }

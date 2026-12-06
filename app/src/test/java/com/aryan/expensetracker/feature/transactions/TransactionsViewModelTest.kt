@@ -80,7 +80,7 @@ class TransactionsViewModelTest {
         val now = System.currentTimeMillis()
         val debit = testRow(1, 45000, "SWIGGY", "2026-10-17").copy(occurredAt = now)
         val credit = testRow(2, 60000, "RAVI", "2026-10-17")
-            .copy(occurredAt = now, direction = AppConfig.DIRECTION_CREDIT)
+            .copy(occurredAt = now, direction = AppConfig.DIRECTION_CREDIT, type = AppConfig.TYPE_RECEIVED)
         transactionDao.rows.add(debit)
         transactionDao.rows.add(credit)
         val viewModel = buildViewModel()
@@ -89,6 +89,22 @@ class TransactionsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(credit), viewModel.visibleRows.value)
+    }
+
+    @Test
+    fun `the month total skips transfers and counts only the users share`() = runTest {
+        val now = System.currentTimeMillis()
+        transactionDao.rows.add(testRow(1, 1000, "SHOP", "2026-10-17").copy(occurredAt = now))
+        transactionDao.rows.add(
+            testRow(2, 5000, "WALLET", "2026-10-17").copy(occurredAt = now, type = AppConfig.TYPE_TRANSFER)
+        )
+        transactionDao.rows.add(
+            testRow(3, 2000, "CAFE", "2026-10-17").copy(occurredAt = now, yourSharePaise = 500)
+        )
+        val viewModel = buildViewModel()
+        advanceUntilIdle()
+
+        assertEquals(1500L, viewModel.summary.value.spentPaise)
     }
 
     @Test

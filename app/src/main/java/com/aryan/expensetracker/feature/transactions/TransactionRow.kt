@@ -20,12 +20,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
-import com.aryan.expensetracker.core.money.formatSignedRupees
+import com.aryan.expensetracker.core.money.formatTypedRupees
 import com.aryan.expensetracker.core.ui.theme.LineIcons
 import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 import com.aryan.expensetracker.feature.common.TagPill
 import com.aryan.expensetracker.feature.common.UntaggedPill
-import com.aryan.expensetracker.feature.common.amountColor
+import com.aryan.expensetracker.feature.common.amountColorForType
 import com.aryan.expensetracker.feature.common.tabularStyle
 import java.time.ZoneId
 
@@ -58,7 +58,8 @@ fun TransactionRow(row: TransactionEntity, selection: RowSelection, actions: Row
                 overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (row.tag != null) TagPill(row.tag) else UntaggedPill()
+                val pill = pillTagOf(row)
+                if (pill != null) TagPill(pill) else UntaggedPill()
                 Text(
                     text = metaLineOf(row, ZoneId.systemDefault()),
                     style = MaterialTheme.typography.labelSmall,
@@ -70,9 +71,9 @@ fun TransactionRow(row: TransactionEntity, selection: RowSelection, actions: Row
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = formatSignedRupees(row.amountPaise, row.direction),
+                text = formatTypedRupees(row.amountPaise, row.type),
                 style = tabularStyle(MaterialTheme.typography.titleSmall),
-                color = amountColor(row.direction),
+                color = amountColorForType(row.type),
                 maxLines = 1,
                 softWrap = false,
             )

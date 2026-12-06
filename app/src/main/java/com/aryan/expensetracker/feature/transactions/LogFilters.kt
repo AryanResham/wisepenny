@@ -2,6 +2,7 @@ package com.aryan.expensetracker.feature.transactions
 
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
+import com.aryan.expensetracker.feature.common.sumSpentPaise
 import com.aryan.expensetracker.feature.common.toEpochDay
 import java.time.YearMonth
 import java.time.ZoneId
@@ -28,8 +29,8 @@ fun filterRows(rows: List<TransactionEntity>, filter: LogFilter): List<Transacti
     if (filter == LogFilter.ALL) return rows
     val kept = ArrayList<TransactionEntity>()
     for (row in rows) {
-        if (filter == LogFilter.RECEIVED && row.direction == AppConfig.DIRECTION_CREDIT) kept.add(row)
-        if (filter == LogFilter.UNTAGGED && row.tag == null) kept.add(row)
+        if (filter == LogFilter.RECEIVED && row.type == AppConfig.TYPE_RECEIVED) kept.add(row)
+        if (filter == LogFilter.UNTAGGED && isUntagged(row)) kept.add(row)
     }
     return kept
 }
@@ -39,7 +40,7 @@ fun countUntaggedThisMonth(monthRows: List<TransactionEntity>, viewedMonth: Year
     if (viewedMonth != currentMonth) return null
     var count = 0
     for (row in monthRows) {
-        if (row.tag == null) count++
+        if (isUntagged(row)) count++
     }
     return count
 }
@@ -68,14 +69,12 @@ fun groupRowsByDay(rows: List<TransactionEntity>, zone: ZoneId): List<DayRows> {
     return groups
 }
 
-// debits only: a day with nothing but credits spent nothing and shows no total
-fun daySpendPaise(rows: List<TransactionEntity>): Long {
-    var total = 0L
-    for (row in rows) {
-        if (row.direction == AppConfig.DIRECTION_DEBIT) total += row.amountPaise
-    }
-    return total
-}
+// a day's spend by the same rule as the month total: shares counted, transfers and credits not
+fun daySpendPaise(rows: List<TransactionEntity>): Long = sumSpentPaise(rows)
+
+// a transfer needs no tag, so it never counts as untagged and is never nagged about
+private fun isUntagged(row: TransactionEntity): Boolean =
+    row.tag == null && row.type != AppConfig.TYPE_TRANSFER
 
 // an empty list always says why, naming what the user typed or picked
 fun describeEmptyLog(context: EmptyContext): String {

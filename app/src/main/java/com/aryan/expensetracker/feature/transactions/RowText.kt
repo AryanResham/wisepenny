@@ -5,9 +5,9 @@ import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.feature.common.formatTimeOfDay
 import java.time.ZoneId
 
-private const val METHOD_UPI: String = "UPI"
-private const val METHOD_CARD: String = "Card"
 private const val SOURCE_SMS: String = "SMS"
+private const val SOURCE_MANUAL: String = "Bank · added by you"
+private const val TRANSFER_PILL: String = "Transfer"
 private const val META_SEPARATOR: String = " · "
 private val NON_LETTERS = Regex("[^\\p{L}]+")
 
@@ -52,17 +52,26 @@ fun avatarInitialsOf(row: TransactionEntity): String? {
 
 fun methodLabelOf(templateId: String?): String? {
     if (templateId == null) return null
-    if (templateId in AppConfig.UPI_TEMPLATE_IDS) return METHOD_UPI
-    if (templateId in AppConfig.CARD_TEMPLATE_IDS) return METHOD_CARD
+    if (templateId in AppConfig.UPI_TEMPLATE_IDS) return AppConfig.METHOD_UPI
+    if (templateId in AppConfig.CARD_TEMPLATE_IDS) return AppConfig.METHOD_CARD
     return null
 }
 
-// "UPI · SMS · 2:15 PM"; an llm-read row has no template, so it reads "SMS · 2:15 PM"
+// "UPI · SMS · 2:15 PM", "Cash · 7:12 PM", "Bank · added by you · 2:15 PM"
 fun metaLineOf(row: TransactionEntity, zone: ZoneId): String {
+    val time = formatTimeOfDay(row.occurredAt, zone)
+    if (row.entrySource == AppConfig.ENTRY_CASH) return "${AppConfig.METHOD_CASH}$META_SEPARATOR$time"
+    if (row.isManual) return "$SOURCE_MANUAL$META_SEPARATOR$time"
     val parts = mutableListOf<String>()
-    val method = methodLabelOf(row.templateId)
+    val method = row.method
     if (method != null) parts.add(method)
     parts.add(SOURCE_SMS)
-    parts.add(formatTimeOfDay(row.occurredAt, zone))
+    parts.add(time)
     return parts.joinToString(META_SEPARATOR)
+}
+
+// the pill a row shows: "Transfer" for a transfer, else its tag; null means the dashed Untagged pill
+fun pillTagOf(row: TransactionEntity): String? {
+    if (row.type == AppConfig.TYPE_TRANSFER) return TRANSFER_PILL
+    return row.tag
 }

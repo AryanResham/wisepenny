@@ -1,5 +1,6 @@
 package com.aryan.expensetracker.pipeline
 
+import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.PayeeRuleEntity
 import com.aryan.expensetracker.core.db.entity.PendingMessageEntity
 import com.aryan.expensetracker.core.db.entity.ProcessedMessageEntity
@@ -53,7 +54,7 @@ class FakeTransactionDao : TransactionDao {
         tag: String?,
         limit: Int,
     ): List<TransactionEntity> = rows
-        .filter { it.occurredAt in from..to && (tag == null || tag == it.tag) }
+        .filter { it.occurredAt in from..to && it.type != AppConfig.TYPE_TRANSFER && (tag == null || tag == it.tag) }
         .sortedByDescending { it.occurredAt }
         .take(limit)
 
@@ -63,7 +64,7 @@ class FakeTransactionDao : TransactionDao {
         to: Long,
         limit: Int,
     ): List<TransactionEntity> = rows
-        .filter { likeMatches(it, query) && it.occurredAt in from..to }
+        .filter { likeMatches(it, query) && it.occurredAt in from..to && it.type != AppConfig.TYPE_TRANSFER }
         .sortedByDescending { it.occurredAt }
         .take(limit)
 

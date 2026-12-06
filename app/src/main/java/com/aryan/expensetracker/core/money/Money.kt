@@ -57,6 +57,13 @@ fun formatSignedRupees(paise: Long, direction: String): String {
     return "$sign${formatRupees(paise)}"
 }
 
+// a row amount by the user's type: minus for spent, plus for received, bare for a transfer
+fun formatTypedRupees(paise: Long, type: String): String {
+    if (type == AppConfig.TYPE_RECEIVED) return "+${formatRupees(paise)}"
+    if (type == AppConfig.TYPE_TRANSFER) return formatRupees(paise)
+    return "$MINUS_SIGN${formatRupees(paise)}"
+}
+
 // last three digits, then pairs: 1234567 -> 12,34,567; a plain loop because jvm and android icu disagree on en-IN
 private fun groupIndian(digits: String): String {
     if (digits.length <= AppConfig.INDIAN_FIRST_GROUP_DIGITS) return digits

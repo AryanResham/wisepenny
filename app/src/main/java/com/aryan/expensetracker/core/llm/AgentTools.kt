@@ -3,6 +3,7 @@ package com.aryan.expensetracker.core.llm
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.PayeeRuleEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
+import com.aryan.expensetracker.feature.common.spentPaiseOf
 import com.aryan.expensetracker.feature.transactions.TransactionDao
 import com.aryan.expensetracker.pipeline.tagging.PayeeRuleDao
 import java.math.BigDecimal
@@ -149,15 +150,15 @@ class AgentTools(
     private fun toModelRow(row: TransactionEntity): JsonObject = buildJsonObject {
         put("id", row.id)
         put("date", Instant.ofEpochMilli(row.occurredAt).atZone(zone).toLocalDate().toString())
-        put("amount", toRupees(row.amountPaise, row.direction))
+        put("amount", toRupees(row))
         put("payee", row.payeeRaw)
         put("tag", row.tag)
         put("description", row.description)
     }
 
-    // signed rupees as a decimal string, so a credit reads positive and no money becomes a Double
-    private fun toRupees(amountPaise: Long, direction: String): String {
-        val signed = if (direction == AppConfig.DIRECTION_CREDIT) amountPaise else -amountPaise
+    // signed rupees by type: received positive, spent negative and only the user's share of a split
+    private fun toRupees(row: TransactionEntity): String {
+        val signed = if (row.type == AppConfig.TYPE_RECEIVED) row.amountPaise else -spentPaiseOf(row)
         return BigDecimal(signed)
             .divide(BigDecimal(AppConfig.PAISE_PER_RUPEE))
             .setScale(AppConfig.MONEY_DECIMAL_PLACES, RoundingMode.HALF_UP)

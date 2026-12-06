@@ -72,3 +72,13 @@ fun tabularStyle(style: TextStyle): TextStyle = style.copy(fontFeatureSettings =
 fun amountColor(direction: String): Color =
     if (direction == AppConfig.DIRECTION_CREDIT) MaterialTheme.colorScheme.tertiary
     else MaterialTheme.colorScheme.onSurface
+
+// received money takes the accent; spent and transfers stay plain text, as in Txn.dc.html
+@Composable
+fun amountColorForType(type: String): Color =
+    if (type == AppConfig.TYPE_RECEIVED) MaterialTheme.colorScheme.tertiary
+    else MaterialTheme.colorScheme.onSurface
+
+// "1 Dec 2026", the transaction screen's date line
+fun formatFullDate(epochMillis: Long, zone: ZoneId): String =
+    Instant.ofEpochMilli(epochMillis).atZone(zone).format(SHORT_DATE_WITH_YEAR_FORMATTER)
