@@ -81,6 +81,19 @@ class TransactionsViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val filterState = MutableStateFlow(LogFilter.ALL)
+    val filter: StateFlow<LogFilter> = filterState.asStateFlow()
+
+    // the chip narrows whatever list is showing: the month, or search hits across every month
+    val visibleRows: StateFlow<List<TransactionEntity>> = combine(rows, filterState) { shownRows, chip ->
+        filterRows(shownRows, chip)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // counted from the month rows already observed, so it costs no query; null away from the current month
+    val untaggedCount: StateFlow<Int?> = combine(monthState, monthRows) { month, shownMonthRows ->
+        countUntaggedThisMonth(shownMonthRows, month, YearMonth.now())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     // the header keeps reporting the month even while the list below shows search hits
     val summary: StateFlow<MonthSummary> = combine(
         monthState,
@@ -112,6 +125,12 @@ class TransactionsViewModel(
 
     fun setQuery(text: String) {
         queryState.value = text
+    }
+
+    // a new chip clears the selection, so rows the chip just hid can never be bulk-tagged by accident
+    fun setFilter(filter: LogFilter) {
+        filterState.value = filter
+        selectedIdsState.value = emptySet()
     }
 
     // a long press starts selection mode, and a later one just adds to what is already selected

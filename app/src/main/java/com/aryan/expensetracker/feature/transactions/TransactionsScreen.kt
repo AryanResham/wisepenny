@@ -1,27 +1,20 @@
 package com.aryan.expensetracker.feature.transactions
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -41,17 +33,16 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
-import com.aryan.expensetracker.feature.common.MonthHeader
-import com.aryan.expensetracker.feature.common.formatDayHeader
+import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.formatMonthName
-import com.aryan.expensetracker.feature.common.toEpochDay
+import java.time.ZoneId
 
-private data class DayGroup(val epochDay: Long, val rows: List<TransactionEntity>)
-
-private data class ListCallbacks(
-    val onOpen: (TransactionEntity) -> Unit,
-    val onToggleSelection: (Long) -> Unit,
-    val onLongPress: (Long) -> Unit,
+// what the list needs, gathered so LogList stays at two parameters
+private data class LogListContent(
+    val summary: MonthSummary,
+    val rows: List<TransactionEntity>,
+    val selectedIds: Set<Long>,
+    val emptyMessage: String?,
 )
 
 @Composable
@@ -74,18 +65,16 @@ fun TransactionsScreen() {
     TagEventEffect(snackbarHostState, tagEvent, viewModel)
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0), // the app scaffold already applied the system bars
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (selectedIds.isNotEmpty()) {
-                SelectionBar(
-                    selectedCount = selectedIds.size,
-                    onTag = { isBulkSheetOpen = true },
-                    onCancel = { viewModel.clearSelection() },
-                )
+                SelectionBar(selectedIds.size, { isBulkSheetOpen = true }, { viewModel.clearSelection() })
             }
         },
     ) { insets ->
-        MonthAndList(viewModel, Modifier.padding(insets)) { row -> openedRow = row }
+        LogContent(viewModel, Modifier.padding(insets)) { row -> openedRow = row }
     }
 
     RowSheet(openedRow, viewModel) { openedRow = null }
@@ -111,43 +100,29 @@ private fun rememberTransactionsViewModel(): TransactionsViewModel {
     )
 }
 
-// the screen under the bars: which month, what to search, then the rows or why there are none
+// the fixed top (header, search, chips) over the scrolling card and days
 @Composable
-private fun MonthAndList(
-    viewModel: TransactionsViewModel,
-    modifier: Modifier,
-    onOpen: (TransactionEntity) -> Unit,
-) {
-    val rows by viewModel.rows.collectAsState()
+private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, onOpen: (TransactionEntity) -> Unit) {
     val summary by viewModel.summary.collectAsState()
     val query by viewModel.query.collectAsState()
+    val filter by viewModel.filter.collectAsState()
+    val untaggedCount by viewModel.untaggedCount.collectAsState()
+    val rows by viewModel.rows.collectAsState()
+    val visibleRows by viewModel.visibleRows.collectAsState()
     val selectedIds by viewModel.selectedIds.collectAsState()
     val isDatabaseEmpty by viewModel.isDatabaseEmpty.collectAsState()
 
+    val emptyContext = EmptyContext(query, formatMonthName(summary.month), isDatabaseEmpty, rows.isNotEmpty())
+    val emptyMessage = if (visibleRows.isEmpty()) describeEmptyLog(emptyContext) else null
+
     Column(modifier = modifier.fillMaxSize()) {
-        MonthHeader(summary, viewModel::changeMonth)
-        OutlinedTextField(
-            value = query,
-            onValueChange = viewModel::setQuery,
-            placeholder = { Text("Search payee or description") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        LogHeader(summary, viewModel::changeMonth)
+        SearchField(query, viewModel::setQuery)
+        QuickFilterChips(filter, untaggedCount, viewModel::setFilter)
+        LogList(
+            content = LogListContent(summary, visibleRows, selectedIds, emptyMessage),
+            callbacks = DayCardCallbacks(onOpen, viewModel::toggleSelection, viewModel::startSelection),
         )
-        Box(modifier = Modifier.weight(1f)) {
-            if (rows.isEmpty()) {
-                EmptyState(describeEmpty(query, formatMonthName(summary.month), isDatabaseEmpty))
-            } else {
-                TransactionList(
-                    rows = rows,
-                    selectedIds = selectedIds,
-                    callbacks = ListCallbacks(
-                        onOpen = onOpen,
-                        onToggleSelection = viewModel::toggleSelection,
-                        onLongPress = viewModel::startSelection,
-                    ),
-                )
-            }
-        }
     }
 }
 
@@ -203,98 +178,35 @@ private fun BulkSheet(
     )
 }
 
-// one continuous list: a quiet date header, then its rows, no card around either
+// one lazy item per day keeps thousands of search hits cheap; the spending card scrolls with the days
 @Composable
-private fun TransactionList(
-    rows: List<TransactionEntity>,
-    selectedIds: Set<Long>,
-    callbacks: ListCallbacks,
-) {
-    val isSelecting = selectedIds.isNotEmpty()
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        for (group in groupByDay(rows)) {
-            item(key = "day-${group.epochDay}") { DayHeader(formatDayHeader(group.epochDay)) }
-            items(group.rows, key = { it.id }) { row ->
-                TransactionRow(
-                    row = row,
-                    selection = RowSelection(isSelecting, selectedIds.contains(row.id)),
-                    actions = RowActions(
-                        onTap = {
-                            if (isSelecting) callbacks.onToggleSelection(row.id)
-                            else callbacks.onOpen(row)
-                        },
-                        onLongPress = { callbacks.onLongPress(row.id) },
-                    ),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DayHeader(label: String) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun EmptyState(message: String) {
-    Box(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        contentAlignment = Alignment.Center,
+private fun LogList(content: LogListContent, callbacks: DayCardCallbacks) {
+    val zone = ZoneId.systemDefault()
+    val groups = remember(content.rows) { groupRowsByDay(content.rows, zone) }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        item(key = "spending") { SpendingCard(content.summary) }
+        val emptyMessage = content.emptyMessage
+        if (emptyMessage != null) {
+            item(key = "empty") { EmptyMessage(emptyMessage) }
+        }
+        for (group in groups) {
+            item(key = "day-${group.epochDay}") { DayCard(group, content.selectedIds, callbacks) }
+        }
     }
 }
 
-// the bar that only exists in selection mode; the X leaves it, and so does back
+// markup line 128: centred 14 secondary text, 24 above and below
 @Composable
-private fun SelectionBar(selectedCount: Int, onTag: () -> Unit, onCancel: () -> Unit) {
-    Surface(tonalElevation = 3.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onCancel) {
-                Icon(imageVector = Icons.Default.Close, contentDescription = "Exit selection")
-            }
-            Text(
-                text = "$selectedCount selected",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f).padding(start = 8.dp),
-            )
-            Button(onClick = onTag, modifier = Modifier.padding(end = 8.dp)) { Text("Tag") }
-        }
-    }
-}
-
-// rows arrive newest first, so equal days sit together and one pass groups them
-private fun groupByDay(rows: List<TransactionEntity>): List<DayGroup> {
-    val groups = mutableListOf<Pair<Long, MutableList<TransactionEntity>>>()
-    for (row in rows) {
-        val epochDay = toEpochDay(row.occurredAt)
-        val current = groups.lastOrNull()
-        if (current != null && current.first == epochDay) {
-            current.second.add(row)
-        } else {
-            groups.add(epochDay to mutableListOf(row))
-        }
-    }
-    return groups.map { DayGroup(it.first, it.second) }
-}
-
-// an empty screen always says why it is empty, naming the thing the user actually typed or picked
-private fun describeEmpty(query: String, monthLabel: String, isDatabaseEmpty: Boolean): String {
-    if (query.isNotBlank()) return "No matches for '${query.trim()}'."
-    if (isDatabaseEmpty) return "Waiting for your first message."
-    return "Nothing here for $monthLabel."
+private fun EmptyMessage(message: String) {
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+    )
 }

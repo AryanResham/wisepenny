@@ -6,8 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import com.aryan.expensetracker.core.config.AppConfig
-import com.aryan.expensetracker.core.money.formatPaise
-import com.aryan.expensetracker.core.money.formatPaisePlain
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -17,8 +15,6 @@ import java.util.Locale
 
 private val MONTH_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 private val MONTH_NAME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
-private val DAY_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
-private val DAY_WITH_YEAR_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
 private val DATE_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH)
 
 // english locale so the design's "PM" and "Sat" never turn into "pm" on an en-IN phone
@@ -55,16 +51,6 @@ fun dayHeaderText(epochDay: Long, today: LocalDate): DayHeaderText {
     return DayHeaderText(weekday, date.format(SHORT_DATE_FORMATTER))
 }
 
-// day headers read the way a person says them; the year appears only when it is not this one
-fun formatDayHeader(epochDay: Long): String {
-    val date = LocalDate.ofEpochDay(epochDay)
-    val today = LocalDate.now()
-    if (date == today) return "Today"
-    if (date == today.minusDays(1)) return "Yesterday"
-    if (date.year != today.year) return date.format(DAY_WITH_YEAR_FORMATTER)
-    return date.format(DAY_FORMATTER)
-}
-
 fun formatDateTime(epochMillis: Long): String =
     Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(DATE_TIME_FORMATTER)
 
@@ -80,12 +66,6 @@ fun describeLastSeen(epochMillis: Long): String {
 
 // tabular figures so the amount column scans vertically instead of wobbling from row to row
 fun tabularStyle(style: TextStyle): TextStyle = style.copy(fontFeatureSettings = "tnum")
-
-// a debit is the ordinary case and reads plain; only a credit is called out, with a sign and a colour
-fun formatRowAmount(paise: Long, direction: String): String {
-    if (direction == AppConfig.DIRECTION_CREDIT) return formatPaise(paise, direction)
-    return formatPaisePlain(paise)
-}
 
 // colour carries exactly one meaning: direction. credits take the accent, debits stay plain text
 @Composable

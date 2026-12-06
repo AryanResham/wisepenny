@@ -1,10 +1,12 @@
 package com.aryan.expensetracker.feature.transactions
 
+import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.feature.chat.testRow
 import com.aryan.expensetracker.pipeline.FakePayeeRuleDao
 import com.aryan.expensetracker.pipeline.FakePendingMessageDao
 import com.aryan.expensetracker.pipeline.FakeTransactionDao
 import com.aryan.expensetracker.pipeline.tagging.AutoTagger
+import java.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -70,5 +72,40 @@ class TransactionsViewModelTest {
 
         assertNull(transactionDao.rows[0].tag)
         assertNull(autoTagger.tagFor("SWIGGY", 45000))
+    }
+
+    // the fake serves rows when the view model is built, so rows are added first, dated now in the system zone
+    @Test
+    fun `received chip keeps only credits`() = runTest {
+        val now = System.currentTimeMillis()
+        val debit = testRow(1, 45000, "SWIGGY", "2026-10-17").copy(occurredAt = now)
+        val credit = testRow(2, 60000, "RAVI", "2026-10-17")
+            .copy(occurredAt = now, direction = AppConfig.DIRECTION_CREDIT)
+        transactionDao.rows.add(debit)
+        transactionDao.rows.add(credit)
+        val viewModel = buildViewModel()
+
+        viewModel.setFilter(LogFilter.RECEIVED)
+        advanceUntilIdle()
+
+        assertEquals(listOf(credit), viewModel.visibleRows.value)
+    }
+
+    @Test
+    fun `untagged count covers the current month only`() = runTest {
+        val now = System.currentTimeMillis()
+        val ninetyDaysAgo = now - Duration.ofDays(90).toMillis()
+        transactionDao.rows.add(testRow(1, 45000, "SWIGGY", "2026-10-17").copy(occurredAt = now))
+        transactionDao.rows.add(testRow(2, 30000, "ZOMATO", "2026-10-17", tag = "Food").copy(occurredAt = now))
+        transactionDao.rows.add(testRow(3, 20000, "UBER", "2026-10-17").copy(occurredAt = ninetyDaysAgo))
+        val viewModel = buildViewModel()
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.untaggedCount.value)
+
+        viewModel.changeMonth(-1)
+        advanceUntilIdle()
+
+        assertNull(viewModel.untaggedCount.value)
     }
 }

@@ -1,10 +1,8 @@
 package com.aryan.expensetracker.core.nav
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,11 +24,6 @@ object Routes {
     const val ONBOARDING: String = "onboarding"
 }
 
-private val DESTINATIONS = listOf(
-    Routes.TRANSACTIONS to "Transactions",
-    Routes.CHAT to "Chat",
-)
-
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
@@ -45,23 +38,14 @@ fun AppNavHost() {
         bottomBar = {
             // no tabs during onboarding: they would let the user walk past the permission grant
             if (currentRoute != Routes.ONBOARDING) {
-                NavigationBar {
-                    for ((route, label) in DESTINATIONS) {
-                        NavigationBarItem(
-                            selected = route == currentRoute,
-                            onClick = { navigateToTab(navController, route) },
-                            icon = {},
-                            label = { Text(label) },
-                        )
-                    }
-                }
+                AppBottomBar(currentRoute) { route -> navigateToTab(navController, route) }
             }
         }
     ) { padding ->
         NavHost(
             navController = navController,
             startDestination = startRoute,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable(Routes.TRANSACTIONS) { TransactionsScreen() }
             composable(Routes.CHAT) { ChatScreen() }
