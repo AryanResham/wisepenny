@@ -79,10 +79,33 @@ object AppConfig {
 
     val TAGS: List<String> = listOf(
         "Food", "Groceries", "Travel", "Shopping", "Entertainment", "Utilities",
-        "Health", "Investments", "Rent", "Transfers", "Daily spends", "Income", "Other",
+        "Health", "Investments", "Rent", "Transfers", "Lent", "Daily spends", "Income", "Other",
     )
 
     const val TAG_DAILY_SPENDS: String = "Daily spends"
+
+    // a payee with this many digits is a handle or a qr id (Q30103640@YBL, PAYTMQR...), not a name
+    const val OPAQUE_PAYEE_MIN_DIGITS: Int = 5
+
+    // fewer letters than this cannot make initials anyone recognises
+    const val MIN_NAME_LETTERS: Int = 2
+
+    // the payment method each template implies, shown in the row's meta line; ids are from templates.json
+    val UPI_TEMPLATE_IDS: Set<String> = setOf(
+        "upi_sent", "upi_debit_vpa", "money_transfer", "upi_credit", "credit_alert", "upi_mandate",
+    )
+    val CARD_TEMPLATE_IDS: Set<String> = setOf("card_spent")
+
+    // greyed-out icon buttons (the month arrows) keep the design's 38% content alpha
+    const val DISABLED_CONTENT_ALPHA: Float = 0.38f
+
+    // initials: a one-word name gives two letters, a longer name gives one letter from each of two words
+    const val INITIALS_FROM_ONE_WORD: Int = 2
+    const val INITIALS_FROM_EACH_WORD: Int = 1
+
+    // Indian grouping: the last three digits, then pairs
+    const val INDIAN_FIRST_GROUP_DIGITS: Int = 3
+    const val INDIAN_OTHER_GROUP_DIGITS: Int = 2
 
     // a small spend at a payee seen once is noise; auto-tagging it keeps it from ever being asked about
     const val DAILY_SPEND_MAX_PAISE: Long = 30000
