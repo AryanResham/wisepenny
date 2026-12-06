@@ -7,6 +7,50 @@ Read `RULEBOOK.md` first, including the new section 11 (UI design). Then read
 
 Depends on task 09 being merged and green (branch `v2-rework`).
 
+## Review amendments (BINDING: these override anything below that disagrees)
+
+A fresh reviewer checked this spec against the real code and found no compile blockers. Apply these
+corrections while building. Do not edit the snippets' surrounding text to match; just follow this list.
+
+1. **Fonts are tracked, not untracked.** `inter_regular.ttf`, `inter_medium.ttf`, `inter_semibold.ttf`,
+   `inter_bold.ttf` and `licenses/Inter-OFL.txt` are committed (273baa1). Use the Inter line in
+   `Type.kt`. Use the `FontFamily.SansSerif` fallback only if `app/src/main/res/font/` is missing.
+   Ignore the "untracked" wording in "Decisions" and "Font: present vs absent". Never download anything.
+2. **Builders run one unit at a time in the main checkout** (`C:\Users\ADMIN\Desktop\project`, branch
+   `v2-rework`), so `design-handoff\version 2\` is on disk. If it is ever missing, read it by that
+   absolute path and do not stop.
+3. **Do not touch `TransactionEntity.kt` at all**, not even a comment. Ignore the sentence after the
+   AppConfig snippet that mentions its `tag` comment.
+4. **No magic numbers (RULEBOOK section 4).** Add these to `AppConfig` in unit 2 and use them instead of
+   literals:
+   ```kotlin
+   // greyed-out icon buttons (the month arrows) keep the design's 38% content alpha
+   const val DISABLED_CONTENT_ALPHA: Float = 0.38f
+   // initials: a one-word name gives two letters, a longer name gives one letter from each of two words
+   const val INITIALS_FROM_ONE_WORD: Int = 2
+   const val INITIALS_FROM_EACH_WORD: Int = 1
+   // Indian grouping: the last three digits, then pairs
+   const val INDIAN_FIRST_GROUP_DIGITS: Int = 3
+   const val INDIAN_OTHER_GROUP_DIGITS: Int = 2
+   ```
+   `LogHeader` uses `AppConfig.DISABLED_CONTENT_ALPHA` instead of its private `DISABLED_ALPHA`. `initialsOf`
+   uses the two initials constants in place of `take(2)` / `take(1)`. `groupIndian` uses the two group
+   constants in place of 3 and 2. Design dp/sp values in the composables and `Type.kt` stay inline.
+5. **Locale.** In unit 2, give `DATE_TIME_FORMATTER`, `MONTH_FORMATTER` and `MONTH_NAME_FORMATTER` in
+   `DisplayFormat.kt` an explicit `Locale.ENGLISH`, like the formatters added by this spec, so the app does
+   not change language with the phone.
+6. **LogHeader layout.** Do not put the health line inside the title Column. The two 44dp month buttons
+   must sit level with the title and month label, as in the design. Render the health `Text` on its own
+   line under that Row with `Modifier.padding(start = 20.dp, top = 4.dp)`.
+7. **Unit 4, DisplayFormat.** When `formatDayHeader` is deleted, also delete the two private vals it alone
+   used, `DAY_FORMATTER` and `DAY_WITH_YEAR_FORMATTER`.
+8. **Verifier check 5** reads: `git diff app/src/main/java/com/aryan/expensetracker/core/config/AppConfig.kt`
+   shows no hunk that touches `DATABASE_VERSION` (unit 2 edits that file for other reasons).
+9. **Needs a phone, cannot be checked headless; list these in the report instead of claiming them done:**
+   Inter actually renders; the keyboard still lifts the input on the Chat tab (the new
+   `consumeWindowInsets(padding)` can change Chat's `imePadding()` behaviour); the bar behind the 3-button
+   navigation bar looks right.
+
 ## Goal
 
 Rebuild the Log (transactions) screen to match version 2 of the design and its tokens exactly:
