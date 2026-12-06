@@ -155,6 +155,13 @@ object AppConfig {
     const val METHOD_CASH: String = "Cash"
     val PAYMENT_METHODS: List<String> = listOf(METHOD_UPI, METHOD_CARD, METHOD_BANK_TRANSFER, METHOD_CASH)
 
+    // a long bank reference reads in groups of four: 6342 1187 8921
+    const val REFERENCE_GROUP_DIGITS: Int = 4
+
+    // the edit screen's date and time fields, typed as text; english so "Dec" and "PM" parse on any phone
+    const val EDIT_DATE_PATTERN: String = "d MMM uuuu"
+    const val EDIT_TIME_PATTERN: String = "h:mm a"
+
     const val DATABASE_NAME: String = "expense-tracker.db"
     const val DATABASE_VERSION: Int = 3
     const val PREFS_NAME: String = "expense-tracker-prefs"

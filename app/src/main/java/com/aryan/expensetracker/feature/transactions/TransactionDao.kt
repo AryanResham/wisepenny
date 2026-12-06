@@ -44,6 +44,10 @@ interface TransactionDao {
         limit: Int,
     ): List<TransactionEntity>
 
+    // the transaction screen follows its row, so a save shows at once; null once the row is deleted
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    fun observeById(id: Long): Flow<TransactionEntity?>
+
     // tells the empty state apart: no rows this month, or no rows ever
     @Query("SELECT COUNT(*) FROM transactions")
     fun observeTotalCount(): Flow<Int>

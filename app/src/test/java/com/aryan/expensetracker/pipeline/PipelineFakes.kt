@@ -47,6 +47,8 @@ class FakeTransactionDao : TransactionDao {
     override fun observeSearch(query: String): Flow<List<TransactionEntity>> =
         flowOf(rows.filter { likeMatches(it, query) })
 
+    override fun observeById(id: Long): Flow<TransactionEntity?> = flowOf(rows.firstOrNull { it.id == id })
+
     // mirrors findForAgent: an inclusive window, an optional exact tag, newest first, then the cap
     override suspend fun findForAgent(
         from: Long,
