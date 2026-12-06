@@ -43,6 +43,7 @@ private data class LogListContent(
     val rows: List<TransactionEntity>,
     val selectedIds: Set<Long>,
     val emptyMessage: String?,
+    val scope: CardScope,
 )
 
 @Composable
@@ -104,6 +105,7 @@ private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, onO
     val summary by viewModel.summary.collectAsState()
     val query by viewModel.query.collectAsState()
     val filter by viewModel.filter.collectAsState()
+    val hasCash by viewModel.hasCash.collectAsState()
     val untaggedCount by viewModel.untaggedCount.collectAsState()
     val rows by viewModel.rows.collectAsState()
     val visibleRows by viewModel.visibleRows.collectAsState()
@@ -116,9 +118,9 @@ private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, onO
     Column(modifier = modifier.fillMaxSize()) {
         LogHeader(summary, viewModel::changeMonth)
         SearchField(query, viewModel::setQuery)
-        QuickFilterChips(filter, untaggedCount, viewModel::setFilter)
+        QuickFilterChips(filter, untaggedCount, hasCash, viewModel::setFilter)
         LogList(
-            content = LogListContent(summary, visibleRows, selectedIds, emptyMessage),
+            content = LogListContent(summary, visibleRows, selectedIds, emptyMessage, CardScope(filter, hasCash)),
             callbacks = DayCardCallbacks(onOpen, viewModel::toggleSelection, viewModel::startSelection),
         )
     }
@@ -169,7 +171,7 @@ private fun LogList(content: LogListContent, callbacks: DayCardCallbacks) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item(key = "spending") { SpendingCard(content.summary) }
+        item(key = "spending") { SpendingCard(content.summary, content.scope) }
         val emptyMessage = content.emptyMessage
         if (emptyMessage != null) {
             item(key = "empty") { EmptyMessage(emptyMessage) }

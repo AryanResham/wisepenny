@@ -18,6 +18,14 @@ object LineIcons {
     // stands in for initials when the payee is a handle like Q30103640@YBL
     val Payee: ImageVector = strokeIcon("Payee", "M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0M5 20c0-3.5 3-6 7-6s7 2.5 7 6", 1.8f)
     val Pencil: ImageVector = strokeIcon("Pencil", "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4", 2f)
+    val Sparkle: ImageVector = strokeIcon("Sparkle", "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z", 1.8f)
+    val Link: ImageVector = strokeIcon("Link", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", 2.2f)
+    val Wallet: ImageVector = strokeIcon("Wallet", "M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM14.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0", 2f)
+    val Bank: ImageVector = strokeIcon("Bank", "M3 10l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18", 2.2f)
+    val Alert: ImageVector = strokeIcon("Alert", "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 7.5v5.5M12 16.5h.01", 2.2f)
+    val Undo: ImageVector = strokeIcon("Undo", "M8 6l-4 4 4 4M4 10h11a5 5 0 0 1 0 10h-3", 2f)
+    val Send: ImageVector = strokeIcon("Send", "M5 12h13M13 6l6 6-6 6", 2f)
+    val Check: ImageVector = strokeIcon("Check", "M5 12.5l4.5 4.5L19 7.5", 2.2f)
 }
 
 // a 24x24 stroke-only vector from svg path data, drawn the way the design's svgs are

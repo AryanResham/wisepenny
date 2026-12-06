@@ -26,3 +26,20 @@ fun sumReceivedPaise(rows: List<TransactionEntity>): Long {
     for (row in rows) total += receivedPaiseOf(row)
     return total
 }
+
+// bank spend is every non-cash row, sms and manual alike; the two always add up to sumSpentPaise
+fun sumBankSpentPaise(rows: List<TransactionEntity>): Long {
+    var total = 0L
+    for (row in rows) {
+        if (row.entrySource != AppConfig.ENTRY_CASH) total += spentPaiseOf(row)
+    }
+    return total
+}
+
+fun sumCashSpentPaise(rows: List<TransactionEntity>): Long {
+    var total = 0L
+    for (row in rows) {
+        if (row.entrySource == AppConfig.ENTRY_CASH) total += spentPaiseOf(row)
+    }
+    return total
+}

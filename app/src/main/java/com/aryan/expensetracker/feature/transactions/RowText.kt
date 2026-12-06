@@ -6,6 +6,7 @@ import com.aryan.expensetracker.feature.common.formatTimeOfDay
 import java.time.ZoneId
 
 private const val SOURCE_SMS: String = "SMS"
+private const val APPROX_MARK: String = "approx"
 private const val SOURCE_MANUAL: String = "Bank · added by you"
 private const val TRANSFER_PILL: String = "Transfer"
 private const val META_SEPARATOR: String = " · "
@@ -57,16 +58,18 @@ fun methodLabelOf(templateId: String?): String? {
     return null
 }
 
-// "UPI · SMS · 2:15 PM", "Cash · 7:12 PM", "Bank · added by you · 2:15 PM"
+// "UPI · SMS · 2:15 PM", "Cash · approx · 7:12 PM", "Bank · added by you · 2:15 PM"
 fun metaLineOf(row: TransactionEntity, zone: ZoneId): String {
-    val time = formatTimeOfDay(row.occurredAt, zone)
-    if (row.entrySource == AppConfig.ENTRY_CASH) return "${AppConfig.METHOD_CASH}$META_SEPARATOR$time"
-    if (row.isManual) return "$SOURCE_MANUAL$META_SEPARATOR$time"
     val parts = mutableListOf<String>()
-    val method = row.method
-    if (method != null) parts.add(method)
-    parts.add(SOURCE_SMS)
-    parts.add(time)
+    if (row.entrySource == AppConfig.ENTRY_CASH) parts.add(AppConfig.METHOD_CASH)
+    else if (row.isManual) parts.add(SOURCE_MANUAL)
+    else {
+        val method = row.method
+        if (method != null) parts.add(method)
+        parts.add(SOURCE_SMS)
+    }
+    if (row.isApprox) parts.add(APPROX_MARK)
+    parts.add(formatTimeOfDay(row.occurredAt, zone))
     return parts.joinToString(META_SEPARATOR)
 }
 

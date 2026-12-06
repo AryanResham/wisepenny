@@ -7,6 +7,8 @@ import com.aryan.expensetracker.core.db.entity.PayeeRuleEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.monthStartMillis
+import com.aryan.expensetracker.feature.common.sumBankSpentPaise
+import com.aryan.expensetracker.feature.common.sumCashSpentPaise
 import com.aryan.expensetracker.feature.common.sumReceivedPaise
 import com.aryan.expensetracker.feature.common.sumSpentPaise
 import com.aryan.expensetracker.pipeline.capture.PendingMessageDao
@@ -82,11 +84,16 @@ class TransactionsViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    // flips true the moment chat writes a first cash entry, which unhides the cash scope
+    val hasCash: StateFlow<Boolean> = transactionDao.observeHasCash()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val filterState = MutableStateFlow(LogFilter.ALL)
-    val filter: StateFlow<LogFilter> = filterState.asStateFlow()
+    val filter: StateFlow<LogFilter> = combine(filterState, hasCash) { chip, cash -> effectiveFilter(chip, cash) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LogFilter.ALL)
 
     // the chip narrows whatever list is showing: the month, or search hits across every month
-    val visibleRows: StateFlow<List<TransactionEntity>> = combine(rows, filterState) { shownRows, chip ->
+    val visibleRows: StateFlow<List<TransactionEntity>> = combine(rows, filter) { shownRows, chip ->
         filterRows(shownRows, chip)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -108,6 +115,8 @@ class TransactionsViewModel(
             receivedPaise = sumReceivedPaise(rows),
             lastSmsAt = lastSeenSmsAt,
             pendingCount = pendingCount,
+            bankSpentPaise = sumBankSpentPaise(rows),
+            cashSpentPaise = sumCashSpentPaise(rows),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MonthSummary(YearMonth.now(), 0L, 0L, 0L, 0))
 

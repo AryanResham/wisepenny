@@ -3,28 +3,43 @@ package com.aryan.expensetracker.feature.transactions
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aryan.expensetracker.core.db.entity.ChatMessageEntity
 import com.aryan.expensetracker.core.db.entity.PayeeRuleEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.result.AppResult
+import com.aryan.expensetracker.feature.chat.ChatDao
 import com.aryan.expensetracker.pipeline.tagging.PayeeRuleDao
 import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private const val TAG = "TransactionDetailVM"
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TransactionDetailViewModel(
     private val transactionId: Long,
     private val transactionDao: TransactionDao,
     private val payeeRuleDao: PayeeRuleDao,
+    private val chatDao: ChatDao,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
     val row: StateFlow<TransactionEntity?> = transactionDao.observeById(transactionId)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // the chat note a row was matched from or added by; null for rows chat never touched
+    val note: StateFlow<ChatMessageEntity?> = row
+        .flatMapLatest { current ->
+            val messageId = current?.chatMessageId
+            if (messageId == null) flowOf(null) else chatDao.observeMessage(messageId)
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // null is view mode; a form is edit mode

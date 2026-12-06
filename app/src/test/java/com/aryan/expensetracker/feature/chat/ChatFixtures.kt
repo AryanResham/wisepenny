@@ -10,16 +10,27 @@ import java.time.ZoneId
 val TEST_ZONE: ZoneId = ZoneId.of(AppConfig.BANK_TIME_ZONE)
 
 // replays canned response bodies in order and keeps every request, so a test can read what was sent
-class ReplayingLlmClient(private val responses: List<String>) : LlmClient {
+class ReplayingLlmClient(
+    private val responses: List<String>,
+    private val jsonResponses: List<AppResult<String>> = emptyList(),
+) : LlmClient {
 
     val sentContents: MutableList<String> = mutableListOf()
     val sentPrompts: MutableList<String> = mutableListOf()
+    val sentJsonPrompts: MutableList<String> = mutableListOf()
+    val sentJsonTexts: MutableList<String> = mutableListOf()
 
+    // the LOG call: canned answers in order, the last one repeating, like the tool responses
     override suspend fun generateJson(
         systemInstruction: String,
         userText: String,
         responseSchema: String,
-    ): AppResult<String> = AppResult.Failure("not used")
+    ): AppResult<String> {
+        sentJsonPrompts.add(systemInstruction)
+        sentJsonTexts.add(userText)
+        if (jsonResponses.isEmpty()) return AppResult.Failure("not used")
+        return jsonResponses[minOf(sentJsonTexts.size - 1, jsonResponses.size - 1)]
+    }
 
     override suspend fun generateWithTools(
         systemInstruction: String,

@@ -4,257 +4,275 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aryan.expensetracker.core.config.AppConfig
-import com.aryan.expensetracker.core.llm.AgentStep
-import com.aryan.expensetracker.core.llm.AgentTools
-import com.aryan.expensetracker.core.llm.AgentTurn
-import com.aryan.expensetracker.core.llm.GeminiAgent
-import com.aryan.expensetracker.core.llm.TOOL_FIND_TRANSACTIONS
-import com.aryan.expensetracker.core.llm.TOOL_PROPOSE_TAGS
-import com.aryan.expensetracker.core.llm.readText
-import com.aryan.expensetracker.core.money.formatPaise
+import com.aryan.expensetracker.core.db.entity.ChatItemEntity
+import com.aryan.expensetracker.core.db.entity.ChatMessageEntity
+import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.result.AppResult
+import com.aryan.expensetracker.feature.transactions.TransactionDao
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
-import java.time.format.TextStyle
-import java.util.Locale
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
 
 private const val TAG = "ChatViewModel"
+private const val MOVED_LINE = "Moved those to %s and matched them again with that day's SMS."
+private const val NOTHING_TO_MOVE_LINE = "There is nothing in that note to move."
+private const val UNDONE_LINE = "That note was undone. Restore it first, then move it."
+private const val SAVE_FAILED_LINE = "Could not save that. Nothing was changed."
+private const val SAVED_NOTE_SUFFIX = " Your note is saved."
 
-const val NO_KEY_LINE: String = "Add a Gemini key to use chat."
-private const val GAVE_UP_LINE = "Sorry, I could not work that one out. Try asking it more simply."
-private const val ROWS_GONE_LINE = "I could not find those transactions any more."
-private const val NOTHING_PICKED = "Nothing tagged"
-private const val CANCELLED = "Cancelled"
+data class ReplyTarget(val messageId: Long, val quote: String)
 
-// what the proposeTags call reports back; v1beta rejects a request whose call has no response
-private const val STATUS_AWAITING = """{"status":"awaiting_confirmation"}"""
-private const val STATUS_CANCELLED = """{"status":"cancelled"}"""
-private const val STATUS_ROWS_GONE = """{"status":"rows_not_found"}"""
+// the collaborators, gathered so the ViewModel keeps to three parameters (RULEBOOK section 4)
+data class ChatDeps(
+    val askSession: AskSession,
+    val noteParser: NoteParser,
+    val quickLogger: QuickLogger,
+    val chatDao: ChatDao,
+    val transactionDao: TransactionDao,
+)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(
-    private val agent: GeminiAgent,
-    private val tools: AgentTools,
+    private val deps: ChatDeps,
     val hasApiKey: Boolean,
+    private val clock: ChatClock = ChatClock.SYSTEM,
 ) : ViewModel() {
+    private val chatDao = deps.chatDao
+    private val askSession = deps.askSession
 
-    private val mutableMessages = MutableStateFlow<List<ChatMessage>>(emptyList())
-    val messages: StateFlow<List<ChatMessage>> = mutableMessages.asStateFlow()
+    private val messages: StateFlow<List<ChatMessageEntity>> =
+        chatDao.observeRecentMessages(AppConfig.CHAT_LOAD_LIMIT)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private val mutableIsWorking = MutableStateFlow(false)
-    val isWorking: StateFlow<Boolean> = mutableIsWorking.asStateFlow()
+    private val items: StateFlow<List<ChatItemEntity>> = messages
+        .flatMapLatest { loaded ->
+            if (loaded.isEmpty()) flowOf(emptyList()) else chatDao.observeItemsFrom(loaded[0].id)
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // the model-facing transcript, separate from the visible one: it also carries the tool steps
-    private val turns = mutableListOf<AgentTurn>()
+    // only the rows the cards point at; an edit or delete in the transaction view redraws the card
+    private val rowsById: StateFlow<Map<Long, TransactionEntity>> = items
+        .flatMapLatest { loaded ->
+            val ids = linkedTransactionIds(loaded)
+            if (ids.isEmpty()) flowOf(emptyList()) else deps.transactionDao.observeByIds(ids)
+        }
+        .map { rows -> rows.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
-    // the waiting functionResponse behind each card, so the user's answer can be written into it
-    private val proposalResponses = mutableMapOf<Long, AgentTurn>()
-    private var nextMessageId = 1L
+    private val sessionState = MutableStateFlow(NoteSession())
 
-    fun onSend(text: String) {
-        viewModelScope.launch { send(text) }
+    val thread: StateFlow<List<ChatLine>> = combine(
+        messages, items, rowsById, askSession.sessionLines, sessionState,
+    ) { loadedMessages, loadedItems, rows, lines, session ->
+        buildThread(ThreadInput(loadedMessages, loadedItems, rows, lines, session, clock))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val isWorkingState = MutableStateFlow(false)
+    val isWorking: StateFlow<Boolean> = isWorkingState.asStateFlow()
+
+    private val replyTargetState = MutableStateFlow<ReplyTarget?>(null)
+    val replyTarget: StateFlow<ReplyTarget?> = replyTargetState.asStateFlow()
+
+    private val hintState = MutableStateFlow<String?>(null)
+    val hint: StateFlow<String?> = hintState.asStateFlow()
+
+    // true when the text was taken (the screen clears the box); false keeps the draft and maybe a hint
+    fun onSend(text: String): Boolean {
+        val route = takeRoute(text) ?: return false
+        viewModelScope.launch { runRoute(text.trim(), route) }
+        return true
+    }
+
+    // the same, run inline; tests call this so the whole turn finishes before they assert
+    suspend fun send(text: String): Boolean {
+        val route = takeRoute(text) ?: return false
+        return runRoute(text.trim(), route)
+    }
+
+    fun startReply(messageId: Long) {
+        val notes = thread.value.filterIsInstance<ChatLine.UserNote>()
+        val note = notes.firstOrNull { it.messageId == messageId && it.canReply } ?: return
+        replyTargetState.value = ReplyTarget(messageId, quoteOf(note.text))
+    }
+
+    fun cancelReply() {
+        replyTargetState.value = null
+    }
+
+    fun clearHint() {
+        hintState.value = null
+    }
+
+    fun onRetry(messageId: Long) {
+        if (isWorkingState.value) return
+        viewModelScope.launch { whileWorking { retryNote(messageId) } }
+    }
+
+    fun onChoice(itemId: Long, choice: AskChoice) {
+        viewModelScope.launch {
+            guarded("choice") { deps.quickLogger.resolve(itemId, choice.resolution, choice.candidateId) }
+        }
+    }
+
+    fun onUndo(messageId: Long) {
+        viewModelScope.launch { guarded("undo") { deps.quickLogger.undo(messageId) } }
+    }
+
+    fun onRestore(messageId: Long) {
+        viewModelScope.launch { guarded("restore") { deps.quickLogger.restore(messageId) } }
     }
 
     fun onConfirm(proposalId: Long) {
-        viewModelScope.launch { confirm(proposalId) }
-    }
-
-    // Step 1: refuse what cannot be sent; Step 2: show the question; Step 3: run the tool loop
-    suspend fun send(text: String) {
-        val question = text.trim()
-        if (question.isEmpty() || mutableIsWorking.value || !hasApiKey) return
-        append(ChatMessage.User(nextMessageId(), question))
-        trimTurns()
-        turns.add(agent.userTurn(question))
-        mutableIsWorking.value = true
-        try {
-            runLoop()
-        } finally {
-            mutableIsWorking.value = false
-        }
-    }
-
-    // the loop: model turn, local tool, model turn again, capped so a looping model always stops
-    private suspend fun runLoop() {
-        var step = 0
-        while (step < AppConfig.MAX_AGENT_STEPS) {
-            step++
-            val next = agent.nextStep(turns)
-            if (next is AppResult.Failure) {
-                Log.e(TAG, "chat turn failed: ${next.reason}")
-                append(ChatMessage.Error(nextMessageId(), describeFailure(next.reason)))
-                return
-            }
-            when (val action = (next as AppResult.Success).data) {
-                is AgentStep.Reply -> {
-                    turns.add(agent.modelReplyTurn(action.text))
-                    append(ChatMessage.Assistant(nextMessageId(), action.text))
-                    return
-                }
-                is AgentStep.Find -> runFind(action.arguments)
-                is AgentStep.Propose -> {
-                    showProposal(action)
-                    return
-                }
-            }
-        }
-        append(ChatMessage.Assistant(nextMessageId(), GAVE_UP_LINE))
-    }
-
-    // the search runs here on the device; only the rows it returns go back to the model
-    private suspend fun runFind(arguments: JsonObject) {
-        append(ChatMessage.ToolRun(nextMessageId(), describeFind(arguments)))
-        turns.add(agent.modelCallTurn(TOOL_FIND_TRANSACTIONS, arguments))
-        val result = try {
-            tools.findTransactions(arguments)
-        } catch (error: Exception) {
-            Log.e(TAG, "find tool failed: ${error.javaClass.simpleName}")
-            """{"error":"the search could not run"}"""
-        }
-        turns.add(agent.toolResultTurn(TOOL_FIND_TRANSACTIONS, result))
-    }
-
-    // proposeTags writes nothing: it becomes a card, and only the confirm tap reaches the database
-    private suspend fun showProposal(action: AgentStep.Propose) {
-        turns.add(agent.modelCallTurn(TOOL_PROPOSE_TAGS, action.arguments))
-        val rows = try {
-            tools.rowsFor(action.ids)
-        } catch (error: Exception) {
-            Log.e(TAG, "proposal lookup failed: ${error.javaClass.simpleName}")
-            emptyList()
-        }
-        if (rows.isEmpty()) {
-            answerProposalCall(STATUS_ROWS_GONE)
-            append(ChatMessage.Assistant(nextMessageId(), ROWS_GONE_LINE))
-            return
-        }
-        val cardRows = rows.map {
-            ProposalRow(it.id, it.payeeRaw, formatPaise(it.amountPaise, it.direction))
-        }
-        val proposalId = nextMessageId()
-        proposalResponses[proposalId] = answerProposalCall(STATUS_AWAITING)
-        append(
-            ChatMessage.Proposal(
-                id = proposalId,
-                tag = action.tag,
-                description = action.description,
-                rows = cardRows,
-                ticked = cardRows.map { it.transactionId }.toSet(),
-            )
-        )
-    }
-
-    // the call is answered the moment the card appears; waiting for the tap would send a bare call
-    private fun answerProposalCall(statusJson: String): AgentTurn {
-        val turn = agent.toolResultTurn(TOOL_PROPOSE_TAGS, statusJson)
-        turns.add(turn)
-        return turn
-    }
-
-    // the answer replaces the waiting response in place, found by identity so a trim cannot misfire
-    private fun settleProposalCall(proposalId: Long, statusJson: String) {
-        val waiting = proposalResponses.remove(proposalId) ?: return
-        val index = turns.indexOfFirst { it === waiting }
-        if (index < 0) return
-        turns[index] = agent.toolResultTurn(TOOL_PROPOSE_TAGS, statusJson)
+        viewModelScope.launch { askSession.confirm(proposalId) }
     }
 
     fun toggleRow(proposalId: Long, transactionId: Long) {
-        val proposal = findProposal(proposalId) ?: return
-        if (proposal.outcome != null) return
-        val ticked = proposal.ticked.toMutableSet()
-        if (!ticked.remove(transactionId)) ticked.add(transactionId)
-        replace(proposal.copy(ticked = ticked))
-    }
-
-    // the one write in chat; the card then goes flat so the conversation keeps a record of it
-    suspend fun confirm(proposalId: Long) {
-        val proposal = findProposal(proposalId) ?: return
-        if (proposal.outcome != null) return
-        val ids = proposal.rows.map { it.transactionId }.filter { proposal.ticked.contains(it) }
-        if (ids.isEmpty()) {
-            settleProposalCall(proposalId, STATUS_CANCELLED)
-            replace(proposal.copy(outcome = NOTHING_PICKED))
-            return
-        }
-        val written = try {
-            tools.applyTags(ids, proposal.tag, proposal.description)
-        } catch (error: Exception) {
-            Log.e(TAG, "tag write failed: ${error.javaClass.simpleName}")
-            append(ChatMessage.Error(nextMessageId(), "Could not save that. Nothing was changed."))
-            return
-        }
-        settleProposalCall(proposalId, """{"status":"confirmed","tagged":$written}""")
-        replace(proposal.copy(outcome = "Tagged $written as ${proposal.tag}"))
+        askSession.toggleRow(proposalId, transactionId)
     }
 
     fun cancel(proposalId: Long) {
-        val proposal = findProposal(proposalId) ?: return
-        if (proposal.outcome != null) return
-        settleProposalCall(proposalId, STATUS_CANCELLED)
-        replace(proposal.copy(outcome = CANCELLED))
+        viewModelScope.launch { askSession.cancel(proposalId) }
     }
 
-    private fun findProposal(proposalId: Long): ChatMessage.Proposal? =
-        mutableMessages.value.firstOrNull { it.id == proposalId } as? ChatMessage.Proposal
+    // Step 1: refuse what cannot be sent; Step 2: route it before any model call, a refusal becomes the hint
+    private fun takeRoute(text: String): ChatRoute? {
+        val question = text.trim()
+        if (question.isEmpty() || isWorkingState.value || !hasApiKey) return null
+        val route = routeMessage(question, replyTargetState.value != null, clock.today())
+        hintState.value = route.refusal
+        if (route.refusal != null) return null
+        return route
+    }
 
-    private fun replace(proposal: ChatMessage.Proposal) {
-        mutableMessages.value = mutableMessages.value.map {
-            if (it.id == proposal.id) proposal else it
+    // Step 3: run the chosen mode; the working flag keeps a second send out until it ends
+    private suspend fun runRoute(text: String, route: ChatRoute): Boolean = whileWorking {
+        if (route.mode == ChatMode.ASK) return@whileWorking runAsk(text)
+        if (route.mode == ChatMode.LOG) return@whileWorking runLog(text)
+        val target = replyTargetState.value
+        val day = route.redateDay
+        if (target == null || day == null) return@whileWorking false
+        runRedate(text, target, day)
+    }
+
+    private suspend fun runAsk(text: String): Boolean {
+        val questionId = saveMessage(userMessage(AppConfig.CHAT_MODE_ASK, text)) ?: return false
+        askSession.ask(questionId, text)
+        return true
+    }
+
+    // Step 1: save the note before any network call, so a failed call never loses the text;
+    // Step 2: one model call; Step 3: match and write in one transaction
+    private suspend fun runLog(text: String): Boolean {
+        val note = userMessage(AppConfig.CHAT_MODE_LOG, text)
+        val messageId = saveMessage(note) ?: return false
+        readNote(note.copy(id = messageId))
+        return true
+    }
+
+    private suspend fun readNote(message: ChatMessageEntity) {
+        sessionState.update { it.copy(workingMessageId = message.id, failures = it.failures - message.id) }
+        try {
+            val parsed = deps.noteParser.parse(message.text, clock.dayOf(message.createdAt))
+            if (parsed is AppResult.Failure) {
+                Log.e(TAG, "note ${message.id} not read: ${parsed.reason}")
+                recordFailure(message.id, describeLlmFailure(parsed.reason) + SAVED_NOTE_SUFFIX)
+                return
+            }
+            storeNote(message.id, (parsed as AppResult.Success).data)
+        } finally {
+            sessionState.update { it.copy(workingMessageId = null) }
         }
     }
 
-    private fun append(message: ChatMessage) {
-        mutableMessages.value = mutableMessages.value + message
+    // a failed write leaves everything as it was, and the card keeps offering Retry
+    private suspend fun storeNote(messageId: Long, note: ParsedNote) {
+        try {
+            deps.quickLogger.logNote(messageId, note)
+        } catch (error: Exception) {
+            Log.e(TAG, "note $messageId not stored: ${error.javaClass.simpleName}")
+            recordFailure(messageId, SAVE_FAILED_LINE)
+        }
     }
 
-    private fun nextMessageId(): Long {
-        nextMessageId++
-        return nextMessageId - 1
+    private fun recordFailure(messageId: Long, text: String) {
+        sessionState.update { it.copy(failures = it.failures + (messageId to text)) }
     }
 
-    // a request has to start on a question, or trimming could leave a tool result without its call
-    private fun trimTurns() {
-        while (turns.size > AppConfig.CHAT_HISTORY_TURNS) turns.removeAt(0)
-        while (turns.isNotEmpty() && !turns[0].isQuestion) turns.removeAt(0)
+    // logNote's own guard makes a double Retry harmless; this one stops a second model call
+    private suspend fun retryNote(messageId: Long) {
+        val message = try {
+            chatDao.messageById(messageId)
+        } catch (error: Exception) {
+            Log.e(TAG, "retry lookup failed: ${error.javaClass.simpleName}")
+            null
+        }
+        if (message == null || message.mode != AppConfig.CHAT_MODE_LOG || message.parseJson != null) return
+        readNote(message)
     }
-}
 
-// the quiet waiting line, built from the arguments so it says what is being looked through
-private fun describeFind(arguments: JsonObject): String {
-    val from = readText(arguments, "from")
-    val to = readText(arguments, "to")
-    if (from != null && to != null) return "Looking through ${monthLabel(from, to) ?: "$from to $to"}..."
-    val search = readText(arguments, "search")
-    if (search != null) return "Looking for $search..."
-    val tag = readText(arguments, "tag")
-    if (tag != null) return "Looking through $tag..."
-    return "Looking through your transactions..."
-}
+    // the date move: no model call, so it works without a key and offline
+    private suspend fun runRedate(text: String, target: ReplyTarget, day: LocalDate): Boolean {
+        val redate = userMessage(AppConfig.CHAT_MODE_REDATE, text).copy(replyToId = target.messageId)
+        val messageId = saveMessage(redate) ?: return false
+        replyTargetState.value = null
+        val reply = try {
+            redateLine(deps.quickLogger.redate(target.messageId, day), day)
+        } catch (error: Exception) {
+            Log.e(TAG, "redate failed: ${error.javaClass.simpleName}")
+            SAVE_FAILED_LINE
+        }
+        saveMessage(botMessage(messageId, reply))
+        return true
+    }
 
-// a range inside one month reads as "October 2026", which is how the question was asked
-private fun monthLabel(from: String, to: String): String? {
-    val start = parseDay(from) ?: return null
-    val end = parseDay(to) ?: return null
-    if (start.year != end.year || start.month != end.month) return null
-    return "${start.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${start.year}"
-}
+    private fun redateLine(result: RedateResult, day: LocalDate): String = when (result) {
+        RedateResult.MOVED -> MOVED_LINE.format(formatNoteDay(day))
+        RedateResult.NOTHING_TO_MOVE -> NOTHING_TO_MOVE_LINE
+        RedateResult.UNDONE -> UNDONE_LINE
+    }
 
-private fun parseDay(date: String): LocalDate? = try {
-    LocalDate.parse(date)
-} catch (error: DateTimeParseException) {
-    null
-}
+    // null when the save failed; the hint then says so and the draft stays in the box
+    private suspend fun saveMessage(message: ChatMessageEntity): Long? = try {
+        chatDao.insertMessage(message)
+    } catch (error: Exception) {
+        Log.e(TAG, "message save failed: ${error.javaClass.simpleName}")
+        hintState.value = SAVE_FAILED_LINE
+        null
+    }
 
-// every model failure becomes one plain line; the rest of the app is unaffected either way
-private fun describeFailure(reason: String): String {
-    if (reason == AppConfig.LLM_REASON_NO_KEY) return NO_KEY_LINE
-    if (reason == AppConfig.LLM_REASON_RATE_LIMITED) return "Gemini is busy right now. Try again in a minute."
-    if (reason == AppConfig.LLM_REASON_DAILY_CAP) return "Today's Gemini allowance is used up. Chat works again tomorrow."
-    if (reason.startsWith("network")) return "No connection, so chat cannot answer right now."
-    return "Chat could not reach Gemini. Try again."
+    private fun userMessage(mode: String, text: String) = ChatMessageEntity(
+        role = AppConfig.CHAT_ROLE_USER, mode = mode, text = text, createdAt = clock.now(),
+    )
+
+    private fun botMessage(replyToId: Long, text: String) = ChatMessageEntity(
+        role = AppConfig.CHAT_ROLE_BOT, text = text, createdAt = clock.now(), replyToId = replyToId,
+    )
+
+    private suspend fun <T> whileWorking(block: suspend () -> T): T {
+        isWorkingState.value = true
+        try {
+            return block()
+        } finally {
+            isWorkingState.value = false
+        }
+    }
+
+    // wraps a chat write at the boundary; the flows redraw the card, so nothing else is updated by hand
+    private suspend fun guarded(name: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (error: Exception) {
+            Log.e(TAG, "$name failed: ${error.javaClass.simpleName}")
+        }
+    }
 }

@@ -56,7 +56,7 @@ private val EDIT_ICON = TopIcon(LineIcons.Pencil, 20.dp, "Edit transaction")
 
 // view mode: who and how much at the top, the facts in one card, the bank's own words below
 @Composable
-fun DetailView(row: TransactionEntity, actions: DetailViewActions) {
+fun DetailView(row: TransactionEntity, quote: NoteQuote?, actions: DetailViewActions) {
     val zone = remember { ZoneId.systemDefault() }
     Column(modifier = Modifier.fillMaxSize()) {
         DetailTopBar(actions)
@@ -67,6 +67,7 @@ fun DetailView(row: TransactionEntity, actions: DetailViewActions) {
         ) {
             Hero(row)
             DetailsCard(detailLinesOf(row, zone))
+            if (quote != null) NoteFromChatCard(quote)
             if (row.entrySource == AppConfig.ENTRY_SMS && row.rawMessage.isNotBlank()) {
                 OriginalSmsCard(row.rawMessage)
             }

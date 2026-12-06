@@ -8,4 +8,6 @@ data class MonthSummary(
     val receivedPaise: Long,
     val lastSmsAt: Long,
     val pendingCount: Int,
+    val bankSpentPaise: Long = 0L,
+    val cashSpentPaise: Long = 0L,
 )

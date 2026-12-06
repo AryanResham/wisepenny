@@ -57,7 +57,9 @@ fun AppNavHost() {
             composable(Routes.TRANSACTIONS) {
                 TransactionsScreen(onOpenTransaction = { id -> openTransaction(navController, id) })
             }
-            composable(Routes.CHAT) { ChatScreen() }
+            composable(Routes.CHAT) {
+                ChatScreen(onOpenTransaction = { id -> openTransaction(navController, id) })
+            }
             composable(
                 route = Routes.TRANSACTION_DETAIL,
                 arguments = listOf(navArgument(Routes.ARG_TRANSACTION_ID) { type = NavType.LongType }),

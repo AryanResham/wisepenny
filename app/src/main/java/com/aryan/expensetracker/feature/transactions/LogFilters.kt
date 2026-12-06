@@ -2,16 +2,22 @@ package com.aryan.expensetracker.feature.transactions
 
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
+import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.sumSpentPaise
 import com.aryan.expensetracker.feature.common.toEpochDay
 import java.time.YearMonth
 import java.time.ZoneId
 
 private const val CHIP_COUNT_SEPARATOR: String = " · "
+private const val SCOPE_CASH: String = "Cash"
+private const val SCOPE_BANK: String = "Bank"
+private const val SCOPE_BOTH: String = "Bank + cash"
 
-// the quick chips; Cash and Bank join this list once a cash entry can exist
+// the quick chips in design order; Cash and Bank are listed only once a cash entry exists
 enum class LogFilter(val label: String) {
     ALL("All"),
+    CASH("Cash"),
+    BANK("Bank"),
     RECEIVED("Received"),
     UNTAGGED("Untagged"),
 }
@@ -29,6 +35,8 @@ fun filterRows(rows: List<TransactionEntity>, filter: LogFilter): List<Transacti
     if (filter == LogFilter.ALL) return rows
     val kept = ArrayList<TransactionEntity>()
     for (row in rows) {
+        if (filter == LogFilter.CASH && row.entrySource == AppConfig.ENTRY_CASH) kept.add(row)
+        if (filter == LogFilter.BANK && row.entrySource == AppConfig.ENTRY_SMS) kept.add(row)
         if (filter == LogFilter.RECEIVED && row.type == AppConfig.TYPE_RECEIVED) kept.add(row)
         if (filter == LogFilter.UNTAGGED && isUntagged(row)) kept.add(row)
     }
@@ -82,4 +90,29 @@ fun describeEmptyLog(context: EmptyContext): String {
     if (context.query.isNotBlank()) return "No matches for '${context.query.trim()}'."
     if (context.isDatabaseEmpty) return "Waiting for your first message."
     return "Nothing here for ${context.monthLabel}."
+}
+
+fun visibleFilters(hasCash: Boolean): List<LogFilter> {
+    if (hasCash) return LogFilter.entries
+    return listOf(LogFilter.ALL, LogFilter.RECEIVED, LogFilter.UNTAGGED)
+}
+
+// a Cash or Bank chip outlives the last cash row only as All, so the list never filters by a hidden chip
+fun effectiveFilter(filter: LogFilter, hasCash: Boolean): LogFilter {
+    if (hasCash) return filter
+    if (filter == LogFilter.CASH || filter == LogFilter.BANK) return LogFilter.ALL
+    return filter
+}
+
+// the big number follows the chip: Cash chip cash only, Bank chip bank only, anything else both (HANDOFF)
+fun scopedSpentPaise(summary: MonthSummary, filter: LogFilter): Long {
+    if (filter == LogFilter.CASH) return summary.cashSpentPaise
+    if (filter == LogFilter.BANK) return summary.bankSpentPaise
+    return summary.spentPaise
+}
+
+fun scopeLabelOf(filter: LogFilter): String {
+    if (filter == LogFilter.CASH) return SCOPE_CASH
+    if (filter == LogFilter.BANK) return SCOPE_BANK
+    return SCOPE_BOTH
 }

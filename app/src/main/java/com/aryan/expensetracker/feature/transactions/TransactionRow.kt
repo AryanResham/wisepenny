@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.money.formatTypedRupees
 import com.aryan.expensetracker.core.ui.theme.LineIcons
@@ -48,7 +49,7 @@ fun TransactionRow(row: TransactionEntity, selection: RowSelection, actions: Row
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RowAvatar(avatarInitialsOf(row), selection)
+        RowAvatar(avatarInitialsOf(row), row.entrySource == AppConfig.ENTRY_CASH, selection)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = displayNameOf(row),

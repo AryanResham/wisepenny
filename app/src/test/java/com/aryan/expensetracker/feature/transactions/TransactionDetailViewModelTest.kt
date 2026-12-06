@@ -3,6 +3,7 @@ package com.aryan.expensetracker.feature.transactions
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.PayeeRuleEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
+import com.aryan.expensetracker.feature.chat.FakeChatDao
 import com.aryan.expensetracker.feature.chat.TEST_ZONE
 import com.aryan.expensetracker.feature.chat.testRow
 import com.aryan.expensetracker.pipeline.FakePayeeRuleDao
@@ -47,7 +48,7 @@ class TransactionDetailViewModelTest {
         payeeRuleDao: FakePayeeRuleDao = FakePayeeRuleDao(),
     ): TransactionDetailViewModel {
         transactionDao.rows.add(row)
-        return TransactionDetailViewModel(row.id, transactionDao, payeeRuleDao, TEST_ZONE)
+        return TransactionDetailViewModel(row.id, transactionDao, payeeRuleDao, FakeChatDao(), TEST_ZONE)
     }
 
     @Test

@@ -1,18 +1,26 @@
 package com.aryan.expensetracker.feature.transactions
 
 import com.aryan.expensetracker.core.config.AppConfig
+import com.aryan.expensetracker.core.db.entity.ChatMessageEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.money.formatRupees
+import com.aryan.expensetracker.feature.chat.formatNoteDay
 import com.aryan.expensetracker.feature.common.formatFullDate
 import com.aryan.expensetracker.feature.common.formatTimeOfDay
+import java.time.Instant
 import java.time.ZoneId
 
 private const val NO_METHOD: String = "None"
 private const val SOURCE_BANK_SMS: String = "Bank SMS"
 private const val SOURCE_MANUAL_BANK: String = "Bank · added by you"
 private const val APPROXIMATE: String = "Approximate"
+private const val NOTE_MATCHED_TITLE: String = "Matched from your note"
+private const val NOTE_ADDED_TITLE: String = "Added from your note"
 
 data class DetailLine(val label: String, val value: String)
+
+// the chat note behind a row: its words and when it was sent
+data class NoteQuote(val title: String, val text: String, val sentLabel: String)
 
 // one option of a segmented control or pill row: what is stored, and what is shown
 data class Choice(val value: String, val label: String)
@@ -82,4 +90,17 @@ private fun labelFor(choices: List<Choice>, value: String): String {
         if (choice.value == value) return choice.label
     }
     return value
+}
+
+// a cash or bank entry was created by the note, an sms row was only matched to it
+fun noteCardTitleOf(row: TransactionEntity): String {
+    if (row.entrySource == AppConfig.ENTRY_CASH || row.isManual) return NOTE_ADDED_TITLE
+    return NOTE_MATCHED_TITLE
+}
+
+// "Wed, 2 Dec · 5:46 PM"
+fun noteQuoteOf(row: TransactionEntity, message: ChatMessageEntity, zone: ZoneId): NoteQuote {
+    val sentDay = Instant.ofEpochMilli(message.createdAt).atZone(zone).toLocalDate()
+    val sentLabel = "${formatNoteDay(sentDay)} · ${formatTimeOfDay(message.createdAt, zone)}"
+    return NoteQuote(noteCardTitleOf(row), message.text, sentLabel)
 }

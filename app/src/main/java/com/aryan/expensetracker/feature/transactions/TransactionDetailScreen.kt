@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
+import java.time.ZoneId
 
 // view or edit one transaction; back leaves edit mode first, then the screen
 @Composable
@@ -29,6 +30,7 @@ fun TransactionDetailScreen(transactionId: Long, onBack: () -> Unit) {
     val viewModel = rememberDetailViewModel(transactionId)
     val row by viewModel.row.collectAsState()
     val form by viewModel.form.collectAsState()
+    val note by viewModel.note.collectAsState()
     val error by viewModel.error.collectAsState()
     val isDeleted by viewModel.isDeleted.collectAsState()
     var isConfirmingDelete by remember { mutableStateOf(false) }
@@ -41,7 +43,8 @@ fun TransactionDetailScreen(transactionId: Long, onBack: () -> Unit) {
         if (shownRow == null) return@Box // still loading, or just deleted; the pop follows
         val editForm = form
         if (editForm == null) {
-            DetailView(shownRow, DetailViewActions(onBack, viewModel::startEdit))
+            val quote = note?.let { noteQuoteOf(shownRow, it, ZoneId.systemDefault()) }
+            DetailView(shownRow, quote, DetailViewActions(onBack, viewModel::startEdit))
         } else {
             DetailEdit(
                 EditState(shownRow, editForm, error),
@@ -61,7 +64,7 @@ private fun rememberDetailViewModel(transactionId: Long): TransactionDetailViewM
     val container = (LocalContext.current.applicationContext as ExpenseTrackerApp).container
     return viewModel(
         factory = viewModelFactory {
-            initializer { TransactionDetailViewModel(transactionId, container.transactionDao, container.payeeRuleDao) }
+            initializer { TransactionDetailViewModel(transactionId, container.transactionDao, container.payeeRuleDao, container.chatDao) }
         }
     )
 }
