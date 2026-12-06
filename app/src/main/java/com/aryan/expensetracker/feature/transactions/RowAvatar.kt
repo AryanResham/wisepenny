@@ -8,45 +8,40 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.aryan.expensetracker.core.config.AppConfig
+import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.ui.theme.LineIcons
 import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
-// initials when the name has some, the generic payee icon for a handle, a wallet for cash, a checkbox while selecting
+// a wallet for cash, the UPI mark for upi, a bank for every other bank row, a checkbox while selecting
 @Composable
-fun RowAvatar(initials: String?, isCash: Boolean, selection: RowSelection) {
+fun RowAvatar(row: TransactionEntity, selection: RowSelection) {
     if (selection.isActive) {
         Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             Checkbox(checked = selection.isSelected, onCheckedChange = null)
         }
         return
     }
-    if (isCash) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.5.dp, LocalExtraColors.current.accentLine, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(LineIcons.Wallet, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        }
-        return
+    val isCash = row.entrySource == AppConfig.ENTRY_CASH
+    val circle = if (isCash) {
+        Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)
+            .border(1.5.dp, LocalExtraColors.current.accentLine, CircleShape)
+    } else {
+        Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)
     }
-    Box(
-        modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (initials != null) {
-            Text(initials, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        } else {
-            Icon(LineIcons.Payee, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        }
+    Box(modifier = circle, contentAlignment = Alignment.Center) {
+        Icon(avatarIconOf(row), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
     }
+}
+
+private fun avatarIconOf(row: TransactionEntity): ImageVector {
+    if (row.entrySource == AppConfig.ENTRY_CASH) return LineIcons.Wallet
+    if (row.method == AppConfig.METHOD_UPI) return LineIcons.Upi
+    return LineIcons.Bank
 }

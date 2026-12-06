@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.money.formatTypedRupees
 import com.aryan.expensetracker.core.ui.theme.LineIcons
@@ -34,7 +33,7 @@ data class RowSelection(val isActive: Boolean, val isSelected: Boolean)
 
 data class RowActions(val onTap: () -> Unit, val onLongPress: () -> Unit)
 
-// avatar, name over pill and meta, then the signed amount and a chevron; tap opens, long-press selects
+// icon avatar, name over pill and meta, then the signed amount and a chevron; tap opens, long-press selects
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TransactionRow(row: TransactionEntity, selection: RowSelection, actions: RowActions) {
@@ -49,7 +48,7 @@ fun TransactionRow(row: TransactionEntity, selection: RowSelection, actions: Row
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RowAvatar(avatarInitialsOf(row), row.entrySource == AppConfig.ENTRY_CASH, selection)
+        RowAvatar(row, selection)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = displayNameOf(row),

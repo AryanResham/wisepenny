@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.money.formatTypedRupees
 import com.aryan.expensetracker.core.ui.theme.LineIcons
@@ -54,7 +53,7 @@ private data class TopIcon(val icon: ImageVector, val size: Dp, val description:
 private val BACK_ICON = TopIcon(LineIcons.ChevronLeft, 22.dp, "Back to log")
 private val EDIT_ICON = TopIcon(LineIcons.Pencil, 20.dp, "Edit transaction")
 
-// view mode: who and how much at the top, the facts in one card, the bank's own words below
+// view mode: who and how much at the top, then the facts in one card
 @Composable
 fun DetailView(row: TransactionEntity, quote: NoteQuote?, actions: DetailViewActions) {
     val zone = remember { ZoneId.systemDefault() }
@@ -68,9 +67,6 @@ fun DetailView(row: TransactionEntity, quote: NoteQuote?, actions: DetailViewAct
             Hero(row)
             DetailsCard(detailLinesOf(row, zone))
             if (quote != null) NoteFromChatCard(quote)
-            if (row.entrySource == AppConfig.ENTRY_SMS && row.rawMessage.isNotBlank()) {
-                OriginalSmsCard(row.rawMessage)
-            }
         }
         EditBar(actions.onEdit)
     }

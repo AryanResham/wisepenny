@@ -75,18 +75,18 @@ class RowTextTest {
     }
 
     @Test
-    fun metaLineJoinsMethodSourceAndTime() {
-        assertEquals("UPI · SMS · 2:15 PM", metaLineOf(row("AMAZON", method = AppConfig.METHOD_UPI), TEST_ZONE))
-        assertEquals("Card · SMS · 2:15 PM", metaLineOf(row("AMAZON", method = AppConfig.METHOD_CARD), TEST_ZONE))
-        assertEquals("SMS · 2:15 PM", metaLineOf(row("AMAZON", method = null), TEST_ZONE))
+    fun metaLineLeadsWithTimeThenMethodAndSource() {
+        assertEquals("2:15 PM · UPI · SMS", metaLineOf(row("AMAZON", method = AppConfig.METHOD_UPI), TEST_ZONE))
+        assertEquals("2:15 PM · Card · SMS", metaLineOf(row("AMAZON", method = AppConfig.METHOD_CARD), TEST_ZONE))
+        assertEquals("2:15 PM · SMS", metaLineOf(row("AMAZON", method = null), TEST_ZONE))
     }
 
     @Test
     fun metaLineNamesCashAndManualEntries() {
         val cash = row("AMAZON", method = null).copy(entrySource = AppConfig.ENTRY_CASH)
         val manual = row("AMAZON", method = null).copy(isManual = true)
-        assertEquals("Cash · 2:15 PM", metaLineOf(cash, TEST_ZONE))
-        assertEquals("Bank · added by you · 2:15 PM", metaLineOf(manual, TEST_ZONE))
+        assertEquals("2:15 PM · Cash", metaLineOf(cash, TEST_ZONE))
+        assertEquals("2:15 PM · Bank · added by you", metaLineOf(manual, TEST_ZONE))
     }
 
     @Test

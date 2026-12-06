@@ -58,9 +58,9 @@ fun methodLabelOf(templateId: String?): String? {
     return null
 }
 
-// "UPI · SMS · 2:15 PM", "Cash · approx · 7:12 PM", "Bank · added by you · 2:15 PM"
+// "2:15 PM · UPI · SMS", "7:12 PM · Cash · approx", "2:15 PM · Bank · added by you"
 fun metaLineOf(row: TransactionEntity, zone: ZoneId): String {
-    val parts = mutableListOf<String>()
+    val parts = mutableListOf(formatTimeOfDay(row.occurredAt, zone))
     if (row.entrySource == AppConfig.ENTRY_CASH) parts.add(AppConfig.METHOD_CASH)
     else if (row.isManual) parts.add(SOURCE_MANUAL)
     else {
@@ -69,7 +69,6 @@ fun metaLineOf(row: TransactionEntity, zone: ZoneId): String {
         parts.add(SOURCE_SMS)
     }
     if (row.isApprox) parts.add(APPROX_MARK)
-    parts.add(formatTimeOfDay(row.occurredAt, zone))
     return parts.joinToString(META_SEPARATOR)
 }
 

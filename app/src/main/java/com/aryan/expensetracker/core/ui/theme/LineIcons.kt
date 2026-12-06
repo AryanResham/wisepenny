@@ -21,6 +21,8 @@ object LineIcons {
     val Sparkle: ImageVector = strokeIcon("Sparkle", "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z", 1.8f)
     val Link: ImageVector = strokeIcon("Link", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", 2.2f)
     val Wallet: ImageVector = strokeIcon("Wallet", "M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM14.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0", 2f)
+    // a phone with an arrow across it, for payments made over UPI
+    val Upi: ImageVector = strokeIcon("Upi", "M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM9 11.5h6M12.5 8.5l3 3-3 3M10.5 18h3", 1.8f)
     val Bank: ImageVector = strokeIcon("Bank", "M3 10l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18", 2.2f)
     val Alert: ImageVector = strokeIcon("Alert", "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 7.5v5.5M12 16.5h.01", 2.2f)
     val Undo: ImageVector = strokeIcon("Undo", "M8 6l-4 4 4 4M4 10h11a5 5 0 0 1 0 10h-3", 2f)
