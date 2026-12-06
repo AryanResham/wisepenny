@@ -8,12 +8,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 // the tokens material has no role for; screens read them as LocalExtraColors.current
-data class ExtraColors(val divider: Color, val accentLine: Color, val accentStrong: Color)
+data class ExtraColors(val divider: Color, val accentLine: Color, val accentStrong: Color, val danger: Color)
 
 private val APP_EXTRA_COLORS = ExtraColors(
     divider = DesignTokens.DIVIDER,
     accentLine = DesignTokens.ACCENT_LINE,
     accentStrong = DesignTokens.ACCENT_STRONG,
+    danger = DesignTokens.DANGER,
 )
 
 val LocalExtraColors = staticCompositionLocalOf { APP_EXTRA_COLORS }

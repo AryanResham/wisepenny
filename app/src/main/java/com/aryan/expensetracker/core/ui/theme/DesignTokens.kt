@@ -19,6 +19,8 @@ object DesignTokens {
     val TEXT_SECONDARY: Color = Color(0xFF5B6B55)
     val RECEIVED: Color = Color(0xFF3F7446)
     val WARNING: Color = Color(0xFF7A4A12)
+    // the destructive action's red, from Txn.dc.html "Delete transaction"
+    val DANGER: Color = Color(0xFF9A2F1F)
     // system bars draw nothing behind themselves; the screen's own background shows through
     val SYSTEM_BAR_SCRIM: Int = android.graphics.Color.TRANSPARENT
 }

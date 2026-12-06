@@ -17,6 +17,7 @@ object LineIcons {
     val Chat: ImageVector = strokeIcon("Chat", "M4 5h16v11H9l-5 4z", 1.8f)
     // stands in for initials when the payee is a handle like Q30103640@YBL
     val Payee: ImageVector = strokeIcon("Payee", "M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0M5 20c0-3.5 3-6 7-6s7 2.5 7 6", 1.8f)
+    val Pencil: ImageVector = strokeIcon("Pencil", "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4", 2f)
 }
 
 // a 24x24 stroke-only vector from svg path data, drawn the way the design's svgs are
