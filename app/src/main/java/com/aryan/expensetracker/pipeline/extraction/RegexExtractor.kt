@@ -64,7 +64,7 @@ class RegexExtractor(private val templates: List<MessageTemplate>) {
 }
 
 // Matcher throws for a name the pattern never declared, so the pattern text is asked first
-private fun groupOrNull(matcher: Matcher, name: String): String? {
+internal fun groupOrNull(matcher: Matcher, name: String): String? {
     if (!hasGroup(matcher.pattern(), name)) return null
     return matcher.group(name)?.takeIf { it.isNotBlank() }
 }
@@ -72,9 +72,9 @@ private fun groupOrNull(matcher: Matcher, name: String): String? {
 private fun hasGroup(pattern: Pattern, name: String): Boolean =
     pattern.pattern().contains("(?<$name>")
 
-// an unparseable date is not a reason to reject the match; the arrival time stands in for it
-private fun parseBankDate(text: String?, receivedAt: Long): Long {
-    if (text.isNullOrBlank()) return receivedAt
+// a notice's due date: null when absent or unreadable, because "due today" would be a made-up fact
+internal fun parseBankDateOrNull(text: String?, receivedAt: Long): Long? {
+    if (text.isNullOrBlank()) return null
     for (formatter in DATE_FORMATTERS) {
         val parsed = parseWith(text, formatter) ?: continue
         return startOfDay(parsed)
@@ -82,11 +82,15 @@ private fun parseBankDate(text: String?, receivedAt: Long): Long {
     return completeWithArrivalYear(text, receivedAt)
 }
 
+// an unparseable date is not a reason to reject the match; the arrival time stands in for it
+private fun parseBankDate(text: String?, receivedAt: Long): Long =
+    parseBankDateOrNull(text, receivedAt) ?: receivedAt
+
 // the "Amt Sent" messages write only day and month, so the arrival year finishes them
-private fun completeWithArrivalYear(text: String, receivedAt: Long): Long {
+private fun completeWithArrivalYear(text: String, receivedAt: Long): Long? {
     val year = Instant.ofEpochMilli(receivedAt).atZone(BANK_ZONE).year
     val parsed = parseWith("${text.replace('/', '-')}-$year", YEAR_COMPLETING_FORMATTER)
-    return if (parsed == null) receivedAt else startOfDay(parsed)
+    return if (parsed == null) null else startOfDay(parsed)
 }
 
 private fun parseWith(text: String, formatter: DateTimeFormatter): LocalDate? {

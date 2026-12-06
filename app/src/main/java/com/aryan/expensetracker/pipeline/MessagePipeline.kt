@@ -14,6 +14,8 @@ import com.aryan.expensetracker.pipeline.extraction.LlmFallbackExtractor
 import com.aryan.expensetracker.pipeline.extraction.NonTransactionFilter
 import com.aryan.expensetracker.pipeline.extraction.RegexExtractor
 import com.aryan.expensetracker.pipeline.extraction.TransactionDraft
+import com.aryan.expensetracker.pipeline.recurring.ChargeRecorder
+import com.aryan.expensetracker.pipeline.recurring.NoticeResult
 import com.aryan.expensetracker.pipeline.tagging.AutoTagger
 import com.aryan.expensetracker.pipeline.tagging.PayeeNormalizer
 
@@ -37,6 +39,7 @@ class MessagePipeline(
     private val payeeNormalizer: PayeeNormalizer,
     private val autoTagger: AutoTagger,
     private val databaseWriter: DatabaseWriter,
+    private val chargeRecorder: ChargeRecorder? = null,
 ) {
 
     // one message in, one outcome out; nothing below is allowed to throw past this point
@@ -53,14 +56,28 @@ class MessagePipeline(
         // Step 1: a message a past run finished with must never cost a second look
         if (processedMessageDao.exists(message.messageHash)) return PipelineOutcome.Ignored("repost")
 
-        // Step 2: alerts and offers are closed out here, before any template or model sees them
-        if (nonTransactionFilter.isNonTransaction(message.body)) return ignore(message)
+        // Step 2: alerts and offers are closed out here; an advance notice is read for the recurring list first
+        if (nonTransactionFilter.isNonTransaction(message.body)) {
+            recordNoticeQuietly(message)
+            return ignore(message)
+        }
 
         // Step 3: the templates are the fast path and cost nothing
         val draft = regexExtractor.extract(message.body, message.receivedAt)
             ?: return fallBackToModel(message)
 
         return save(message, draft)
+    }
+
+    // a notice that cannot be stored must still end ignored, or it would retry into a stub transaction
+    private suspend fun recordNoticeQuietly(message: PendingMessageEntity) {
+        val recorder = chargeRecorder ?: return
+        try {
+            val result = recorder.recordNotice(message.body, message.receivedAt)
+            if (result != NoticeResult.NOT_A_NOTICE) Log.i(TAG, "message ${message.id} notice $result")
+        } catch (error: Exception) {
+            Log.w(TAG, "message ${message.id} notice not stored: ${error.javaClass.simpleName}")
+        }
     }
 
     // Step 4: no template fit, so the model stands in; offline it waits rather than burning an attempt

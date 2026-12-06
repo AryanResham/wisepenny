@@ -19,6 +19,7 @@ import com.aryan.expensetracker.feature.chat.ChatMenuItem
 import com.aryan.expensetracker.feature.chat.ChatScreen
 import com.aryan.expensetracker.feature.onboarding.OnboardingScreen
 import com.aryan.expensetracker.feature.onboarding.hasRequiredPermissions
+import com.aryan.expensetracker.feature.recurring.RecurringScreen
 import com.aryan.expensetracker.feature.tags.TagSummaryScreen
 import com.aryan.expensetracker.feature.transactions.TransactionDetailScreen
 import com.aryan.expensetracker.feature.transactions.TransactionsScreen
@@ -31,14 +32,18 @@ object Routes {
     const val TRANSACTION_DETAIL: String = "transaction/{$ARG_TRANSACTION_ID}"
 
     const val TAG_SUMMARY: String = "tag-summary"
+    const val RECURRING: String = "recurring"
 
     fun transactionDetail(id: Long): String = "transaction/$id"
 }
 
 private const val TAG_SUMMARY_LABEL: String = "Tag summary"
+private const val RECURRING_LABEL: String = "Recurring charges"
 
 // screens pushed over a tab carry their own back arrow, so no tabs show under them
-private val ROUTES_WITHOUT_TABS: Set<String> = setOf(Routes.ONBOARDING, Routes.TRANSACTION_DETAIL, Routes.TAG_SUMMARY)
+private val ROUTES_WITHOUT_TABS: Set<String> = setOf(
+    Routes.ONBOARDING, Routes.TRANSACTION_DETAIL, Routes.TAG_SUMMARY, Routes.RECURRING,
+)
 
 @Composable
 fun AppNavHost() {
@@ -77,6 +82,7 @@ fun AppNavHost() {
                     onOpenLog = { navigateToTab(navController, Routes.TRANSACTIONS) },
                 )
             }
+            composable(Routes.RECURRING) { RecurringScreen(onBack = { navController.popBackStack() }) }
             composable(
                 route = Routes.TRANSACTION_DETAIL,
                 arguments = listOf(navArgument(Routes.ARG_TRANSACTION_ID) { type = NavType.LongType }),
@@ -94,6 +100,7 @@ fun AppNavHost() {
 // the chat header's three-dots items; a screen reachable from chat is one line here
 private fun chatMenuItems(navController: NavController): List<ChatMenuItem> = listOf(
     ChatMenuItem(TAG_SUMMARY_LABEL) { navController.navigate(Routes.TAG_SUMMARY) { launchSingleTop = true } },
+    ChatMenuItem(RECURRING_LABEL) { navController.navigate(Routes.RECURRING) { launchSingleTop = true } },
 )
 
 // drops onboarding off the stack, so back from Transactions leaves the app instead of reopening it

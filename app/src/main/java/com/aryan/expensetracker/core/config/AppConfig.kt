@@ -8,9 +8,10 @@ object AppConfig {
     // deliberately loose: this gate is before the queue, so anything it drops is lost for good.
     // "Money Transfer:Rs..." carries none of the verbs, which silently cost 201 real transactions.
     // junk that slips past is free - NON_TRANSACTION_MARKERS catches it downstream.
+    // advance notices ("Rs 139 will be deducted") carry no "rs." or verb above, so their own words let them in
     val MONEY_WORDS: List<String> = listOf(
         "debited", "credited", "sent", "paid", "spent", "withdrawn", "received",
-        "transfer", "upi", "a/c", "rs.",
+        "transfer", "upi", "a/c", "rs.", "deducted", "auto-debit", "e-mandate",
     )
 
     const val MAX_MESSAGE_LENGTH: Int = 1000
@@ -126,6 +127,37 @@ object AppConfig {
         "successfully cancelled", "successfully created", "registration on", "statement",
         "reward point", "Dear Customer", "will be charged", "balance", "apply now",
     )
+
+    // how often a recurring charge repeats; stored as text in recurring_charges.cadence
+    const val CADENCE_MONTHLY: String = "MONTHLY"
+    const val CADENCE_WEEKLY: String = "WEEKLY"
+    const val CADENCE_YEARLY: String = "YEARLY"
+    const val CADENCE_UNKNOWN: String = "UNKNOWN"
+
+    // where a recurring charge was learned: a bank advance notice, or repeated same-amount debits
+    const val CHARGE_SOURCE_NOTICE: String = "NOTICE"
+    const val CHARGE_SOURCE_PATTERN: String = "PATTERN"
+
+    // the notice subset of NON_TRANSACTION_MARKERS, most specific first; the rescan tallies each so a missed shape shows up
+    val NOTICE_MARKERS: List<String> = listOf(
+        "E-Mandate!", "SmartPay Scheduled", "Upcoming mandate", "will be deducted", "will auto-debit",
+    )
+
+    // a charge label the user types is cut to this, so a row never wraps into three lines
+    const val MAX_CHARGE_LABEL_LENGTH: Int = 40
+
+    // bump after a fix to the notice templates, so the one-off rescan card shows again and re-reads the inbox
+    const val NOTICE_RESCAN_VERSION: Int = 1
+
+    // pattern signal: the same payee and amount, at least this often, about a month apart, seen recently
+    const val PATTERN_LOOKBACK_DAYS: Long = 400
+    const val PATTERN_MIN_HITS: Int = 3
+    const val PATTERN_MIN_GAP_DAYS: Long = 25
+    const val PATTERN_MAX_GAP_DAYS: Long = 35
+    const val PATTERN_ACTIVE_DAYS: Long = 45
+
+    // the recurring list rolls a past due date forward at most this many cadence steps before giving up
+    const val MAX_DUE_ROLL_STEPS: Int = 600
 
     // trailing company words differ between messages for one shop, so they are dropped
     val PAYEE_CORPORATE_SUFFIXES: Set<String> = setOf(

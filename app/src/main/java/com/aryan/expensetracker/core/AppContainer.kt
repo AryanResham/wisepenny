@@ -21,6 +21,7 @@ import com.aryan.expensetracker.feature.chat.ChatDao
 import com.aryan.expensetracker.feature.chat.NoteParser
 import com.aryan.expensetracker.feature.chat.NoteWriter
 import com.aryan.expensetracker.feature.chat.QuickLogger
+import com.aryan.expensetracker.feature.recurring.RecurringChargeDao
 import com.aryan.expensetracker.feature.tags.TagSummaryDao
 import com.aryan.expensetracker.feature.transactions.CaptureMark
 import com.aryan.expensetracker.feature.transactions.LogLink
@@ -36,8 +37,15 @@ import com.aryan.expensetracker.pipeline.extraction.FallbackCounter
 import com.aryan.expensetracker.pipeline.extraction.LlmFallbackExtractor
 import com.aryan.expensetracker.pipeline.extraction.MessageTemplate
 import com.aryan.expensetracker.pipeline.extraction.NonTransactionFilter
+import com.aryan.expensetracker.pipeline.extraction.NoticeExtractor
+import com.aryan.expensetracker.pipeline.extraction.NoticeTemplate
 import com.aryan.expensetracker.pipeline.extraction.RegexExtractor
+import com.aryan.expensetracker.pipeline.extraction.loadNoticeTemplates
 import com.aryan.expensetracker.pipeline.extraction.loadTemplates
+import com.aryan.expensetracker.pipeline.recurring.BankInboxSource
+import com.aryan.expensetracker.pipeline.recurring.ChargeRecorder
+import com.aryan.expensetracker.pipeline.recurring.NoticeRescanFlag
+import com.aryan.expensetracker.pipeline.recurring.NoticeRescanner
 import com.aryan.expensetracker.pipeline.tagging.AutoTagger
 import com.aryan.expensetracker.pipeline.tagging.PayeeNormalizer
 import com.aryan.expensetracker.pipeline.tagging.PayeeRuleDao
@@ -61,6 +69,7 @@ class AppContainer(context: Context) {
     val pendingMessageDao: PendingMessageDao = database.pendingMessageDao()
     val processedMessageDao: ProcessedMessageDao = database.processedMessageDao()
     val tagSummaryDao: TagSummaryDao = database.tagSummaryDao()
+    val recurringChargeDao: RecurringChargeDao = database.recurringChargeDao()
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
         .callTimeout(AppConfig.GEMINI_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -93,8 +102,9 @@ class AppContainer(context: Context) {
 
     val llmClient: LlmClient = GeminiClient(httpClient, appPrefs, BuildConfig.GEMINI_API_KEY, json)
 
-    private val templates: List<MessageTemplate> =
-        loadTemplates(readTemplatesAsset(context), json)
+    private val templatesText: String = readTemplatesAsset(context)
+    private val templates: List<MessageTemplate> = loadTemplates(templatesText, json)
+    private val noticeTemplates: List<NoticeTemplate> = loadNoticeTemplates(templatesText, json)
 
     val nonTransactionFilter: NonTransactionFilter = NonTransactionFilter()
     val regexExtractor: RegexExtractor = RegexExtractor(templates)
@@ -106,6 +116,16 @@ class AppContainer(context: Context) {
 
     val payeeNormalizer: PayeeNormalizer = PayeeNormalizer()
     val autoTagger: AutoTagger = AutoTagger(payeeRuleDao, transactionDao)
+
+    // advance notices feed the recurring list; the same recorder serves the live pipeline and the rescan
+    val chargeRecorder: ChargeRecorder = ChargeRecorder(NoticeExtractor(noticeTemplates), payeeNormalizer, recurringChargeDao)
+
+    // the one-off rescan reads the inbox itself; done is remembered per notice-template version
+    val noticeRescanner: NoticeRescanner = NoticeRescanner(BankInboxSource(context.applicationContext), chargeRecorder)
+    val noticeRescanFlag: NoticeRescanFlag = object : NoticeRescanFlag {
+        override fun isDone(): Boolean = appPrefs.getNoticeRescanVersion() >= AppConfig.NOTICE_RESCAN_VERSION
+        override fun markDone() = appPrefs.setNoticeRescanVersion(AppConfig.NOTICE_RESCAN_VERSION)
+    }
 
     val databaseWriter: DatabaseWriter = DatabaseWriter { block -> database.withTransaction(block) }
 
@@ -130,6 +150,7 @@ class AppContainer(context: Context) {
         payeeNormalizer,
         autoTagger,
         databaseWriter,
+        chargeRecorder,
     )
 }
 

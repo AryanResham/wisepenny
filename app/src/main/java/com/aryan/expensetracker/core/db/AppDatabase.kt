@@ -13,6 +13,7 @@ import com.aryan.expensetracker.core.db.entity.ProcessedMessageEntity
 import com.aryan.expensetracker.core.db.entity.RecurringChargeEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.feature.chat.ChatDao
+import com.aryan.expensetracker.feature.recurring.RecurringChargeDao
 import com.aryan.expensetracker.feature.tags.TagSummaryDao
 import com.aryan.expensetracker.feature.transactions.TransactionDao
 import com.aryan.expensetracker.pipeline.capture.PendingMessageDao
@@ -41,4 +42,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun processedMessageDao(): ProcessedMessageDao
     abstract fun chatDao(): ChatDao
     abstract fun tagSummaryDao(): TagSummaryDao
+    abstract fun recurringChargeDao(): RecurringChargeDao
 }

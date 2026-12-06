@@ -9,6 +9,7 @@ private const val KEY_BACKFILL_DONE = "backfillDone"
 private const val KEY_LLM_CALLS_TODAY = "llmCallsToday"
 private const val KEY_LLM_CALLS_DATE = "llmCallsDate"
 private const val KEY_LLM_FALLBACK_COUNT = "llmFallbackCount"
+private const val KEY_NOTICE_RESCAN_VERSION = "noticeRescanVersion"
 
 class AppPrefs(context: Context) {
 
@@ -40,6 +41,12 @@ class AppPrefs(context: Context) {
     }
 
     fun getLlmFallbackCount(): Int = preferences.getInt(KEY_LLM_FALLBACK_COUNT, 0)
+
+    fun getNoticeRescanVersion(): Int = preferences.getInt(KEY_NOTICE_RESCAN_VERSION, 0)
+
+    fun setNoticeRescanVersion(version: Int) {
+        preferences.edit().putInt(KEY_NOTICE_RESCAN_VERSION, version).apply()
+    }
 
     // a lifetime tally, never reset: a sudden rise is the warning that a bank format changed
     fun incrementLlmFallbackCount() {
