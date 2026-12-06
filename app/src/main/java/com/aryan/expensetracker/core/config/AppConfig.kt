@@ -135,7 +135,27 @@ object AppConfig {
     const val PAISE_PER_RUPEE: Int = 100
     const val MONEY_DECIMAL_PLACES: Int = 2
 
+    // what a row is to the user; the bank's direction never changes, this does
+    const val TYPE_SPENT: String = "SPENT"
+    const val TYPE_RECEIVED: String = "RECEIVED"
+    const val TYPE_TRANSFER: String = "TRANSFER"
+
+    // a transfer moves money between the account and the wallet and is never spending
+    const val TRANSFER_BANK_TO_CASH: String = "BANK_TO_CASH"
+    const val TRANSFER_CASH_TO_BANK: String = "CASH_TO_BANK"
+
+    // where a row came from: a bank sms, or a cash entry typed in chat
+    const val ENTRY_SMS: String = "SMS"
+    const val ENTRY_CASH: String = "CASH"
+
+    // how the money moved; the first two are derived from templateId, the rest are picked by the user
+    const val METHOD_UPI: String = "UPI"
+    const val METHOD_CARD: String = "Card"
+    const val METHOD_BANK_TRANSFER: String = "Bank transfer"
+    const val METHOD_CASH: String = "Cash"
+    val PAYMENT_METHODS: List<String> = listOf(METHOD_UPI, METHOD_CARD, METHOD_BANK_TRANSFER, METHOD_CASH)
+
     const val DATABASE_NAME: String = "expense-tracker.db"
-    const val DATABASE_VERSION: Int = 2
+    const val DATABASE_VERSION: Int = 3
     const val PREFS_NAME: String = "expense-tracker-prefs"
 }

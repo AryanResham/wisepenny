@@ -8,6 +8,7 @@ import androidx.room.withTransaction
 import com.aryan.expensetracker.BuildConfig
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.AppDatabase
+import com.aryan.expensetracker.core.db.MIGRATION_2_3
 import com.aryan.expensetracker.core.llm.AgentTools
 import com.aryan.expensetracker.core.llm.GeminiAgent
 import com.aryan.expensetracker.core.llm.GeminiClient
@@ -44,10 +45,10 @@ class AppContainer(context: Context) {
 
     val json: Json = Json { ignoreUnknownKeys = true }
 
-    // v1 data is disposable, so a schema change drops the tables instead of migrating them
+    // a schema change migrates in place; there is no destructive fallback, so tags can never be wiped
     val database: AppDatabase = Room.databaseBuilder(
         context, AppDatabase::class.java, AppConfig.DATABASE_NAME
-    ).fallbackToDestructiveMigration(dropAllTables = true).build()
+    ).addMigrations(MIGRATION_2_3).build()
 
     val transactionDao: TransactionDao = database.transactionDao()
     val payeeRuleDao: PayeeRuleDao = database.payeeRuleDao()
