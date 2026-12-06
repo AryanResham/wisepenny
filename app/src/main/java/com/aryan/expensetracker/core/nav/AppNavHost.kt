@@ -15,6 +15,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.aryan.expensetracker.feature.balances.BalancesScreen
+import com.aryan.expensetracker.feature.balances.monthFromArg
 import com.aryan.expensetracker.feature.chat.ChatMenuItem
 import com.aryan.expensetracker.feature.chat.ChatScreen
 import com.aryan.expensetracker.feature.onboarding.OnboardingScreen
@@ -23,6 +25,7 @@ import com.aryan.expensetracker.feature.recurring.RecurringScreen
 import com.aryan.expensetracker.feature.tags.TagSummaryScreen
 import com.aryan.expensetracker.feature.transactions.TransactionDetailScreen
 import com.aryan.expensetracker.feature.transactions.TransactionsScreen
+import java.time.YearMonth
 
 object Routes {
     const val TRANSACTIONS: String = "transactions"
@@ -34,7 +37,12 @@ object Routes {
     const val TAG_SUMMARY: String = "tag-summary"
     const val RECURRING: String = "recurring"
 
+    const val ARG_MONTH: String = "month"
+    const val BALANCES: String = "balances/{$ARG_MONTH}"
+
     fun transactionDetail(id: Long): String = "transaction/$id"
+
+    fun balances(month: YearMonth): String = "balances/$month"
 }
 
 private const val TAG_SUMMARY_LABEL: String = "Tag summary"
@@ -42,7 +50,7 @@ private const val RECURRING_LABEL: String = "Recurring charges"
 
 // screens pushed over a tab carry their own back arrow, so no tabs show under them
 private val ROUTES_WITHOUT_TABS: Set<String> = setOf(
-    Routes.ONBOARDING, Routes.TRANSACTION_DETAIL, Routes.TAG_SUMMARY, Routes.RECURRING,
+    Routes.ONBOARDING, Routes.TRANSACTION_DETAIL, Routes.TAG_SUMMARY, Routes.RECURRING, Routes.BALANCES,
 )
 
 @Composable
@@ -69,7 +77,10 @@ fun AppNavHost() {
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable(Routes.TRANSACTIONS) {
-                TransactionsScreen(onOpenTransaction = { id -> openTransaction(navController, id) })
+                TransactionsScreen(
+                    onOpenTransaction = { id -> openTransaction(navController, id) },
+                    onOpenBalances = { month -> navController.navigate(Routes.balances(month)) { launchSingleTop = true } },
+                )
             }
             composable(Routes.CHAT) {
                 val menuItems = remember(navController) { chatMenuItems(navController) }
@@ -89,6 +100,13 @@ fun AppNavHost() {
             ) { entry ->
                 val id = entry.arguments?.getLong(Routes.ARG_TRANSACTION_ID) ?: return@composable
                 TransactionDetailScreen(id, onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = Routes.BALANCES,
+                arguments = listOf(navArgument(Routes.ARG_MONTH) { type = NavType.StringType }),
+            ) { entry ->
+                val month = monthFromArg(entry.arguments?.getString(Routes.ARG_MONTH), YearMonth.now())
+                BalancesScreen(month, onBack = { navController.popBackStack() })
             }
             composable(Routes.ONBOARDING) {
                 OnboardingScreen(onDone = { finishOnboarding(navController) })

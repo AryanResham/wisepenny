@@ -17,6 +17,10 @@ import com.aryan.expensetracker.core.location.LocationProvider
 import com.aryan.expensetracker.core.net.AndroidNetworkChecker
 import com.aryan.expensetracker.core.net.NetworkChecker
 import com.aryan.expensetracker.core.prefs.AppPrefs
+import com.aryan.expensetracker.feature.balances.BalanceReminder
+import com.aryan.expensetracker.feature.balances.BalanceSnapshotDao
+import com.aryan.expensetracker.feature.balances.MonthBalanceDao
+import com.aryan.expensetracker.feature.balances.WorkManagerBalanceReminder
 import com.aryan.expensetracker.feature.chat.ChatDao
 import com.aryan.expensetracker.feature.chat.NoteParser
 import com.aryan.expensetracker.feature.chat.NoteWriter
@@ -27,12 +31,16 @@ import com.aryan.expensetracker.feature.transactions.CaptureMark
 import com.aryan.expensetracker.feature.transactions.LogLink
 import com.aryan.expensetracker.feature.transactions.TransactionDao
 import com.aryan.expensetracker.pipeline.DatabaseWriter
+import com.aryan.expensetracker.pipeline.SnapshotBalanceRecorder
 import com.aryan.expensetracker.pipeline.MessagePipeline
+import com.aryan.expensetracker.pipeline.capture.BalanceScan
 import com.aryan.expensetracker.pipeline.capture.BankMessageFilter
+import com.aryan.expensetracker.pipeline.capture.InboxBalanceScan
 import com.aryan.expensetracker.pipeline.capture.InboxReader
 import com.aryan.expensetracker.pipeline.capture.MessageCapture
 import com.aryan.expensetracker.pipeline.capture.PendingMessageDao
 import com.aryan.expensetracker.pipeline.capture.ProcessedMessageDao
+import com.aryan.expensetracker.pipeline.extraction.BalanceReader
 import com.aryan.expensetracker.pipeline.extraction.FallbackCounter
 import com.aryan.expensetracker.pipeline.extraction.LlmFallbackExtractor
 import com.aryan.expensetracker.pipeline.extraction.MessageTemplate
@@ -40,6 +48,7 @@ import com.aryan.expensetracker.pipeline.extraction.NonTransactionFilter
 import com.aryan.expensetracker.pipeline.extraction.NoticeExtractor
 import com.aryan.expensetracker.pipeline.extraction.NoticeTemplate
 import com.aryan.expensetracker.pipeline.extraction.RegexExtractor
+import com.aryan.expensetracker.pipeline.extraction.loadBalanceTemplates
 import com.aryan.expensetracker.pipeline.extraction.loadNoticeTemplates
 import com.aryan.expensetracker.pipeline.extraction.loadTemplates
 import com.aryan.expensetracker.pipeline.recurring.BankInboxSource
@@ -70,6 +79,8 @@ class AppContainer(context: Context) {
     val processedMessageDao: ProcessedMessageDao = database.processedMessageDao()
     val tagSummaryDao: TagSummaryDao = database.tagSummaryDao()
     val recurringChargeDao: RecurringChargeDao = database.recurringChargeDao()
+    val balanceSnapshotDao: BalanceSnapshotDao = database.balanceSnapshotDao()
+    val monthBalanceDao: MonthBalanceDao = database.monthBalanceDao()
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
         .callTimeout(AppConfig.GEMINI_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -80,6 +91,8 @@ class AppContainer(context: Context) {
     )
 
     val appPrefs: AppPrefs = AppPrefs(context)
+
+    val balanceReminder: BalanceReminder = WorkManagerBalanceReminder(context.applicationContext, appPrefs)
 
     val captureMark: CaptureMark = CaptureMark { appPrefs.getLastSeenSmsAt() }
 
@@ -108,6 +121,12 @@ class AppContainer(context: Context) {
 
     val nonTransactionFilter: NonTransactionFilter = NonTransactionFilter()
     val regexExtractor: RegexExtractor = RegexExtractor(templates)
+    val balanceReader: BalanceReader = BalanceReader(loadBalanceTemplates(templatesText, json))
+
+    // the balances screen re-reads past sms for balances itself; the queue never sees them again
+    val balanceScan: BalanceScan = InboxBalanceScan(
+        context.applicationContext, balanceReader, balanceSnapshotDao, bankMessageFilter,
+    )
     val llmFallbackExtractor: LlmFallbackExtractor = LlmFallbackExtractor(
         llmClient,
         json,
@@ -151,6 +170,7 @@ class AppContainer(context: Context) {
         autoTagger,
         databaseWriter,
         chargeRecorder,
+        SnapshotBalanceRecorder(balanceReader, balanceSnapshotDao),
     )
 }
 

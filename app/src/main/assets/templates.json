@@ -55,5 +55,15 @@
       "pattern": "(?is)smartpay scheduled\\s*:?\\s*rs\\.?\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+for\\s+(?<payee>[a-z0-9][a-z0-9 &'-]{0,40}?)(?=\\s*(?:[.,:;(\\n]|$)|\\s+(?:bill|biller|id|ref|will|on|from|due)\\b)",
       "datePattern": "(?i)\\b(?:on|by|from)\\s+(?<date>[0-9]{2}[-/][0-9]{2}[-/][0-9]{2,4})\\b"
     }
+  ],
+  "balanceTemplates": [
+    {
+      "id": "avl_bal",
+      "pattern": "(?is)a/c\\s*(?<acct>[\\w*]+).*?\\bavl\\.?\\s*bal(?:ance)?\\s*(?:is|:|-)?\\s*(?:INR|Rs\\.?)\\s*(?<balance>[\\d,]+(?:\\.\\d{1,2})?)"
+    },
+    {
+      "id": "available_balance",
+      "pattern": "(?is)available\\s+bal(?:ance)?\\s+(?:in|for)\\s+(?:your\\s+)?(?:HDFC\\s+Bank\\s+)?a/c\\s*(?<acct>[\\w*]+).*?\\bis\\s+(?:INR|Rs\\.?)\\s*(?<balance>[\\d,]+(?:\\.\\d{1,2})?)"
+    }
   ]
 }

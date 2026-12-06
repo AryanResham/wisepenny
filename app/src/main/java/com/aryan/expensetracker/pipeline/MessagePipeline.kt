@@ -40,6 +40,8 @@ class MessagePipeline(
     private val autoTagger: AutoTagger,
     private val databaseWriter: DatabaseWriter,
     private val chargeRecorder: ChargeRecorder? = null,
+    // balance snapshots are a side record; the default does nothing, so tests that do not care need no change
+    private val balanceRecorder: BalanceRecorder = BalanceRecorder {},
 ) {
 
     // one message in, one outcome out; nothing below is allowed to throw past this point
@@ -55,6 +57,9 @@ class MessagePipeline(
     private suspend fun runSteps(message: PendingMessageEntity): PipelineOutcome {
         // Step 1: a message a past run finished with must never cost a second look
         if (processedMessageDao.exists(message.messageHash)) return PipelineOutcome.Ignored("repost")
+
+        // Step 1b: a balance in the text is stored on the side; this never decides what the message is
+        balanceRecorder.record(message)
 
         // Step 2: alerts and offers are closed out here; an advance notice is read for the recurring list first
         if (nonTransactionFilter.isNonTransaction(message.body)) {

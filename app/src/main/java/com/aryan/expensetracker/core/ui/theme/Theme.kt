@@ -14,6 +14,7 @@ data class ExtraColors(
     val accentStrong: Color,
     val danger: Color,
     val askFill: Color,
+    val trackOff: Color,
 )
 
 private val APP_EXTRA_COLORS = ExtraColors(
@@ -22,6 +23,7 @@ private val APP_EXTRA_COLORS = ExtraColors(
     accentStrong = DesignTokens.ACCENT_STRONG,
     danger = DesignTokens.DANGER,
     askFill = DesignTokens.ASK_FILL,
+    trackOff = DesignTokens.TRACK_OFF,
 )
 
 val LocalExtraColors = staticCompositionLocalOf { APP_EXTRA_COLORS }

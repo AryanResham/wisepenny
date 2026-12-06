@@ -1,25 +1,36 @@
 package com.aryan.expensetracker.feature.transactions
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.money.formatRupees
 import com.aryan.expensetracker.core.money.formatTypedRupees
+import com.aryan.expensetracker.core.ui.theme.LineIcons
 import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.formatMonthName
 import com.aryan.expensetracker.feature.common.tabularStyle
@@ -29,14 +40,14 @@ data class CardScope(val filter: LogFilter, val hasCash: Boolean)
 
 // the month's spend at a glance; it always covers the whole month, whatever chip or search is active
 @Composable
-fun SpendingCard(summary: MonthSummary, scope: CardScope) {
+fun SpendingCard(summary: MonthSummary, scope: CardScope, onCompare: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(colors.primary)
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -59,7 +70,35 @@ fun SpendingCard(summary: MonthSummary, scope: CardScope) {
             // without cash the third slot stays empty, so columns keep the design's widths
             if (!scope.hasCash) Spacer(modifier = Modifier.weight(1f))
         }
+        CompareRow(onCompare)
     }
+}
+
+// markup lines 79-82: a hairline, then a 44dp row; the only door to the balances screen
+@Composable
+private fun CompareRow(onCompare: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        HorizontalDivider(thickness = 1.dp, color = colors.onPrimary.copy(alpha = AppConfig.CARD_DIVIDER_ALPHA))
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onCompare),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = compareLabel(colors.primaryContainer),
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = colors.onPrimary,
+            )
+            Icon(LineIcons.ChevronRight, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+// the "optional" tail is lighter and softer than the label it follows
+private fun compareLabel(softColor: Color): AnnotatedString = buildAnnotatedString {
+    append("Compare with balances ")
+    withStyle(SpanStyle(color = softColor, fontWeight = FontWeight.Normal)) { append("· optional") }
 }
 
 // names what the big number covers; white on a faint white fill, from the markup's rgba overlay

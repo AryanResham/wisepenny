@@ -12,6 +12,8 @@ import com.aryan.expensetracker.core.db.entity.PendingMessageEntity
 import com.aryan.expensetracker.core.db.entity.ProcessedMessageEntity
 import com.aryan.expensetracker.core.db.entity.RecurringChargeEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
+import com.aryan.expensetracker.feature.balances.BalanceSnapshotDao
+import com.aryan.expensetracker.feature.balances.MonthBalanceDao
 import com.aryan.expensetracker.feature.chat.ChatDao
 import com.aryan.expensetracker.feature.recurring.RecurringChargeDao
 import com.aryan.expensetracker.feature.tags.TagSummaryDao
@@ -43,4 +45,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
     abstract fun tagSummaryDao(): TagSummaryDao
     abstract fun recurringChargeDao(): RecurringChargeDao
+    abstract fun balanceSnapshotDao(): BalanceSnapshotDao
+    abstract fun monthBalanceDao(): MonthBalanceDao
 }

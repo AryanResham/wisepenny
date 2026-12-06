@@ -128,6 +128,9 @@ object AppConfig {
         "reward point", "Dear Customer", "will be charged", "balance", "apply now",
     )
 
+    // words that suggest a message carries a balance; used only to count how many the balance templates miss
+    val BALANCE_HINT_WORDS: List<String> = listOf("balance", "avl bal", "avl. bal", "bal:")
+
     // how often a recurring charge repeats; stored as text in recurring_charges.cadence
     const val CADENCE_MONTHLY: String = "MONTHLY"
     const val CADENCE_WEEKLY: String = "WEEKLY"
@@ -182,6 +185,13 @@ object AppConfig {
         "upi_sent", "upi_debit_vpa", "money_transfer", "upi_credit", "credit_alert", "upi_mandate",
     )
     val CARD_TEMPLATE_IDS: Set<String> = setOf("card_spent")
+
+    // the reminder job wakes daily and posts once a month, on the 1st or the first days after if the phone was off
+    const val BALANCE_REMINDER_CHECK_HOURS: Long = 24
+    const val BALANCE_REMINDER_GRACE_DAYS: Int = 3
+
+    // the hairline above the spending card's compare row: white at 18%, as in the design
+    const val CARD_DIVIDER_ALPHA: Float = 0.18f
 
     // greyed-out icon buttons (the month arrows) keep the design's 38% content alpha
     const val DISABLED_CONTENT_ALPHA: Float = 0.38f
@@ -256,6 +266,12 @@ object AppConfig {
     // the edit screen's date and time fields, typed as text; english so "Dec" and "PM" parse on any phone
     const val EDIT_DATE_PATTERN: String = "d MMM uuuu"
     const val EDIT_TIME_PATTERN: String = "h:mm a"
+
+    // how far back the balance scan reads the inbox each time the balances screen opens: a year and a bit
+    const val BALANCE_SCAN_DAYS: Int = 400
+
+    // a bank balance this much older than the 1st is too stale to stand in for "start of month"
+    const val BALANCE_START_MAX_AGE_MS: Long = 3L * 24 * 60 * 60 * 1000
 
     const val DATABASE_NAME: String = "expense-tracker.db"
     const val DATABASE_VERSION: Int = 3

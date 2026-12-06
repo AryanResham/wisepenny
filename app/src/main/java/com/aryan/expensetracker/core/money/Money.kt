@@ -64,6 +64,15 @@ fun formatTypedRupees(paise: Long, type: String): String {
     return "$MINUS_SIGN${formatRupees(paise)}"
 }
 
+// "24,500" or "24,500.50": a figure for a text field whose label already says ₹
+fun formatGroupedAmount(paise: Long): String = formatRupees(paise).removePrefix(AppConfig.CURRENCY_SYMBOL)
+
+// a figure that can honestly be negative, such as money that grew with no logged reason
+fun formatRupeesWithMinus(paise: Long): String {
+    if (paise < 0) return "$MINUS_SIGN${formatRupees(paise)}"
+    return formatRupees(paise)
+}
+
 // last three digits, then pairs: 1234567 -> 12,34,567; a plain loop because jvm and android icu disagree on en-IN
 private fun groupIndian(digits: String): String {
     if (digits.length <= AppConfig.INDIAN_FIRST_GROUP_DIGITS) return digits

@@ -35,6 +35,7 @@ import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.formatMonthName
+import java.time.YearMonth
 import java.time.ZoneId
 
 // what the list needs, gathered so LogList stays at two parameters
@@ -46,8 +47,11 @@ private data class LogListContent(
     val scope: CardScope,
 )
 
+// the taps the log can send out of itself, gathered so LogContent stays at three parameters
+private data class LogCallbacks(val onOpen: (TransactionEntity) -> Unit, val onCompareBalances: (YearMonth) -> Unit)
+
 @Composable
-fun TransactionsScreen(onOpenTransaction: (Long) -> Unit) {
+fun TransactionsScreen(onOpenTransaction: (Long) -> Unit, onOpenBalances: (YearMonth) -> Unit) {
     val viewModel = rememberTransactionsViewModel()
     val selectedIds by viewModel.selectedIds.collectAsState()
     val tagEvent by viewModel.tagEvent.collectAsState()
@@ -74,7 +78,7 @@ fun TransactionsScreen(onOpenTransaction: (Long) -> Unit) {
             }
         },
     ) { insets ->
-        LogContent(viewModel, Modifier.padding(insets)) { row -> onOpenTransaction(row.id) }
+        LogContent(viewModel, Modifier.padding(insets), LogCallbacks({ row -> onOpenTransaction(row.id) }, onOpenBalances))
     }
 
     if (isBulkSheetOpen) {
@@ -102,7 +106,7 @@ private fun rememberTransactionsViewModel(): TransactionsViewModel {
 
 // the fixed top (header, search, chips) over the scrolling card and days
 @Composable
-private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, onOpen: (TransactionEntity) -> Unit) {
+private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, callbacks: LogCallbacks) {
     val summary by viewModel.summary.collectAsState()
     val query by viewModel.query.collectAsState()
     val filter by viewModel.filter.collectAsState()
@@ -112,7 +116,6 @@ private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, onO
     val visibleRows by viewModel.visibleRows.collectAsState()
     val selectedIds by viewModel.selectedIds.collectAsState()
     val isDatabaseEmpty by viewModel.isDatabaseEmpty.collectAsState()
-
     val emptyContext = EmptyContext(query, formatMonthName(summary.month), isDatabaseEmpty, rows.isNotEmpty())
     val emptyMessage = if (visibleRows.isEmpty()) describeEmptyLog(emptyContext) else null
 
@@ -122,7 +125,8 @@ private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, onO
         QuickFilterChips(filter, untaggedCount, hasCash, viewModel::setFilter)
         LogList(
             content = LogListContent(summary, visibleRows, selectedIds, emptyMessage, CardScope(filter, hasCash)),
-            callbacks = DayCardCallbacks(onOpen, viewModel::toggleSelection, viewModel::startSelection),
+            callbacks = DayCardCallbacks(callbacks.onOpen, viewModel::toggleSelection, viewModel::startSelection),
+            onCompareBalances = callbacks.onCompareBalances,
         )
     }
 }
@@ -164,7 +168,7 @@ private fun BulkSheet(
 
 // one lazy item per day keeps thousands of search hits cheap; the spending card scrolls with the days
 @Composable
-private fun LogList(content: LogListContent, callbacks: DayCardCallbacks) {
+private fun LogList(content: LogListContent, callbacks: DayCardCallbacks, onCompareBalances: (YearMonth) -> Unit) {
     val zone = ZoneId.systemDefault()
     val groups = remember(content.rows) { groupRowsByDay(content.rows, zone) }
     LazyColumn(
@@ -172,7 +176,7 @@ private fun LogList(content: LogListContent, callbacks: DayCardCallbacks) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item(key = "spending") { SpendingCard(content.summary, content.scope) }
+        item(key = "spending") { SpendingCard(content.summary, content.scope) { onCompareBalances(content.summary.month) } }
         val emptyMessage = content.emptyMessage
         if (emptyMessage != null) {
             item(key = "empty") { EmptyMessage(emptyMessage) }

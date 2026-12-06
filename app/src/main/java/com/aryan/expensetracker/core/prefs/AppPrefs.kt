@@ -10,6 +10,8 @@ private const val KEY_LLM_CALLS_TODAY = "llmCallsToday"
 private const val KEY_LLM_CALLS_DATE = "llmCallsDate"
 private const val KEY_LLM_FALLBACK_COUNT = "llmFallbackCount"
 private const val KEY_NOTICE_RESCAN_VERSION = "noticeRescanVersion"
+private const val KEY_BALANCE_REMINDER_ON = "balanceReminderOn"
+private const val KEY_LAST_BALANCE_REMINDER_MONTH = "lastBalanceReminderMonth"
 
 class AppPrefs(context: Context) {
 
@@ -46,6 +48,19 @@ class AppPrefs(context: Context) {
 
     fun setNoticeRescanVersion(version: Int) {
         preferences.edit().putInt(KEY_NOTICE_RESCAN_VERSION, version).apply()
+    }
+
+    fun isBalanceReminderOn(): Boolean = preferences.getBoolean(KEY_BALANCE_REMINDER_ON, false)
+
+    fun setBalanceReminderOn(isOn: Boolean) {
+        preferences.edit().putBoolean(KEY_BALANCE_REMINDER_ON, isOn).apply()
+    }
+
+    // "2026-12" once that month's reminder went out (or was skipped), so it posts at most once a month
+    fun getLastBalanceReminderMonth(): String = preferences.getString(KEY_LAST_BALANCE_REMINDER_MONTH, "").orEmpty()
+
+    fun setLastBalanceReminderMonth(month: String) {
+        preferences.edit().putString(KEY_LAST_BALANCE_REMINDER_MONTH, month).apply()
     }
 
     // a lifetime tally, never reset: a sudden rise is the warning that a bank format changed

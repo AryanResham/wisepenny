@@ -23,6 +23,8 @@ object DesignTokens {
     val DANGER: Color = Color(0xFF9A2F1F)
     // the ask block under a note card, from Chat.dc.html; reserved for phase 3 by task 11
     val ASK_FILL: Color = Color(0xFFF6F8EC)
+    // switch track when off (Balance.dc.html)
+    val TRACK_OFF: Color = Color(0xFFC9D1B5)
     // system bars draw nothing behind themselves; the screen's own background shows through
     val SYSTEM_BAR_SCRIM: Int = android.graphics.Color.TRANSPARENT
 }
