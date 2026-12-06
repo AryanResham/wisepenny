@@ -54,6 +54,35 @@ class NoteWriter(
         else transactionDao.delete(row)
     }
 
+    // true when a cash or bank item's row is no longer there, so Restore must not bring it back
+    suspend fun isEntryGone(item: ChatItemEntity): Boolean {
+        if (item.resolution != AppConfig.RESOLUTION_CASH && item.resolution != AppConfig.RESOLUTION_BANK) return false
+        val id = item.transactionId ?: return true
+        return transactionDao.byIds(listOf(id)).isEmpty()
+    }
+
+    // redate: the existing row moves to the new day with the user's edits kept; a deleted row is not recreated
+    suspend fun moveEntry(item: ChatItemEntity, note: NoteRef): ChatItemEntity {
+        val id = item.transactionId
+        val row = if (id == null) null else transactionDao.byIds(listOf(id)).firstOrNull()
+        if (row == null || row.chatMessageId != item.messageId) return skipped(item)
+        transactionDao.update(row.copy(occurredAt = entryMillisFor(note.noteDay, note.sentAt, clock.zone)))
+        return item
+    }
+
+    // restore: a cash or bank row undo deleted comes back; one that is still there is left as it is
+    suspend fun restoreEntry(item: ChatItemEntity, note: NoteRef): ChatItemEntity {
+        val id = item.transactionId
+        if (id != null && transactionDao.byIds(listOf(id)).isNotEmpty()) return item
+        return addEntry(item, item.resolution, note)
+    }
+
+    fun skipped(item: ChatItemEntity): ChatItemEntity = item.copy(
+        resolution = AppConfig.RESOLUTION_SKIPPED,
+        transactionId = null,
+        candidateIdsJson = null,
+    )
+
     private fun asking(item: ChatItemEntity, candidateIds: List<Long>): ChatItemEntity = item.copy(
         resolution = AppConfig.RESOLUTION_ASKING,
         transactionId = null,

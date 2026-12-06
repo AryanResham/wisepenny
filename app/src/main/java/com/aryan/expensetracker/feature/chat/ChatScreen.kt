@@ -62,13 +62,18 @@ fun ChatScreen(onOpenTransaction: (Long) -> Unit, menuItems: List<ChatMenuItem>)
             onOpen = onOpenTransaction,
         )
     }
-    val inputState = InputState(draft, viewModel.hasApiKey && !isWorking, replyTarget?.quote, hint)
+    val inputState = InputState(
+        draft, !isWorking && (viewModel.hasApiKey || replyTarget != null), replyTarget?.quote, hint,
+    )
     val inputActions = InputActions(
         onDraftChange = {
             draft = it
             viewModel.clearHint()
         },
-        onSend = { if (viewModel.onSend(draft)) draft = "" },
+        onSend = {
+            val sent = draft
+            viewModel.onSend(sent) { if (draft == sent) draft = "" }
+        },
         onCancelReply = viewModel::cancelReply,
     )
 

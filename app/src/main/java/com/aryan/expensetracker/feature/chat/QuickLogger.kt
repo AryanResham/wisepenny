@@ -63,8 +63,10 @@ class QuickLogger(
             if (items.isEmpty() || items.all { it.isUndone }) return@inTransaction
             for (item in items) {
                 if (item.isUndone) continue
+                val isGone = noteWriter.isEntryGone(item)
                 noteWriter.release(item)
-                chatDao.updateItem(item.copy(isUndone = true))
+                val undone = if (isGone) noteWriter.skipped(item) else item
+                chatDao.updateItem(undone.copy(isUndone = true))
             }
         }
     }
@@ -152,7 +154,7 @@ class QuickLogger(
 
     private suspend fun restoredItem(item: ChatItemEntity, ref: NoteRef, matchedIds: Set<Long>): ChatItemEntity {
         if (item.resolution == AppConfig.RESOLUTION_CASH || item.resolution == AppConfig.RESOLUTION_BANK) {
-            return noteWriter.addEntry(item, item.resolution, ref)
+            return noteWriter.restoreEntry(item, ref)
         }
         if (item.resolution != AppConfig.RESOLUTION_MATCHED) return item
         val rowId = item.transactionId
@@ -165,6 +167,8 @@ class QuickLogger(
     // the item looked at afresh on its new day; a skip stays a skip, a cash or bank choice stands
     private suspend fun redatedItem(item: ChatItemEntity, ref: NoteRef, matchedIds: Set<Long>): ChatItemEntity {
         if (item.resolution == AppConfig.RESOLUTION_SKIPPED) return item.copy(itemDate = null)
+        val isEntry = item.resolution == AppConfig.RESOLUTION_CASH || item.resolution == AppConfig.RESOLUTION_BANK
+        if (isEntry && isEntryKept(item, ref, matchedIds)) return noteWriter.moveEntry(item.copy(itemDate = null), ref)
         noteWriter.release(item)
         val cleared = item.copy(
             itemDate = null,
@@ -178,6 +182,12 @@ class QuickLogger(
         val kept = resolutionAfterRedate(item.resolution, outcome)
         if (kept != null) return noteWriter.addEntry(cleared, kept, ref)
         return noteWriter.applyOutcome(cleared, outcome, ref)
+    }
+
+    // a cash or bank item stays put when nothing on its new day would match it
+    private suspend fun isEntryKept(item: ChatItemEntity, ref: NoteRef, matchedIds: Set<Long>): Boolean {
+        val looked = item.copy(itemDate = null, resolution = AppConfig.RESOLUTION_ASKING, transactionId = null)
+        return noteWriter.findOutcome(looked, ref, matchedIds) == MatchOutcome.NoMatch
     }
 
     // a note with items always has a date; without one there is nothing to date a new row by

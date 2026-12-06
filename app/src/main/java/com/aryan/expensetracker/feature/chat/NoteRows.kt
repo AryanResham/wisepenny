@@ -102,7 +102,7 @@ fun applyMatch(row: TransactionEntity, item: ChatItemEntity): TransactionEntity 
     row.copy(
         description = item.description,
         tag = item.tag ?: row.tag,
-        yourSharePaise = item.yourSharePaise,
+        yourSharePaise = item.yourSharePaise ?: row.yourSharePaise,
         chatMessageId = item.messageId,
     )
 
@@ -121,7 +121,7 @@ fun undoMatch(row: TransactionEntity, item: ChatItemEntity): TransactionEntity =
     row.copy(
         tag = if (item.tag != null && row.tag == item.tag) item.previousTag else row.tag,
         description = if (row.description == item.description) item.previousDescription else row.description,
-        yourSharePaise = if (row.yourSharePaise == item.yourSharePaise) null else row.yourSharePaise,
+        yourSharePaise = if (item.yourSharePaise != null && row.yourSharePaise == item.yourSharePaise) null else row.yourSharePaise,
         chatMessageId = null,
     )
 

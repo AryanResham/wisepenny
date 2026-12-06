@@ -119,11 +119,11 @@ class LogFiltersTest {
 
     @Test
     fun emptyTextExplainsWhy() {
-        val base = EmptyContext(query = "tea", monthLabel = "December 2026", isDatabaseEmpty = true, isFilteredOut = true)
+        val base = EmptyContext(query = "", monthLabel = "December 2026", isDatabaseEmpty = true, isFilteredOut = true)
         assertEquals("No transactions match these filters.", describeEmptyLog(base))
-        val queried = base.copy(isFilteredOut = false)
+        val queried = base.copy(query = "tea")
         assertEquals("No matches for 'tea'.", describeEmptyLog(queried))
-        val empty = queried.copy(query = "")
+        val empty = base.copy(isFilteredOut = false)
         assertEquals("Waiting for your first message.", describeEmptyLog(empty))
         assertEquals("Nothing here for December 2026.", describeEmptyLog(empty.copy(isDatabaseEmpty = false)))
     }

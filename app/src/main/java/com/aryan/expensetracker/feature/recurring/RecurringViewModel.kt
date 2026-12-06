@@ -1,5 +1,6 @@
 package com.aryan.expensetracker.feature.recurring
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aryan.expensetracker.core.config.AppConfig
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+private const val TAG = "RecurringViewModel"
 private const val RESCAN_FAILED_TEXT = "Could not read your messages. Check the SMS permission and try again."
 
 // the rescan card's state; resultText is shown once after a successful run, in this session only
@@ -73,10 +75,22 @@ class RecurringViewModel(
     fun rename(id: Long, label: String) {
         val cleaned = label.trim()
         if (cleaned.isEmpty()) return
-        viewModelScope.launch { recurringChargeDao.setLabel(id, cleaned.take(AppConfig.MAX_CHARGE_LABEL_LENGTH)) }
+        viewModelScope.launch {
+            try {
+                recurringChargeDao.setLabel(id, cleaned.take(AppConfig.MAX_CHARGE_LABEL_LENGTH))
+            } catch (error: Exception) {
+                Log.e(TAG, "rename failed: ${error.javaClass.simpleName}")
+            }
+        }
     }
 
     fun dismiss(id: Long) {
-        viewModelScope.launch { recurringChargeDao.dismiss(id) }
+        viewModelScope.launch {
+            try {
+                recurringChargeDao.dismiss(id)
+            } catch (error: Exception) {
+                Log.e(TAG, "dismiss failed: ${error.javaClass.simpleName}")
+            }
+        }
     }
 }

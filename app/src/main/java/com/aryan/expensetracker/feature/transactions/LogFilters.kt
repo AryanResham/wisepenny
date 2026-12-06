@@ -86,8 +86,8 @@ private fun isUntagged(row: TransactionEntity): Boolean =
 
 // an empty list always says why, naming what the user typed or picked
 fun describeEmptyLog(context: EmptyContext): String {
-    if (context.isFilteredOut) return "No transactions match these filters."
     if (context.query.isNotBlank()) return "No matches for '${context.query.trim()}'."
+    if (context.isFilteredOut) return "No transactions match these filters."
     if (context.isDatabaseEmpty) return "Waiting for your first message."
     return "Nothing here for ${context.monthLabel}."
 }

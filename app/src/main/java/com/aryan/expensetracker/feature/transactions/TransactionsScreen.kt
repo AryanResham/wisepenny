@@ -133,7 +133,7 @@ private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, cal
         query,
         rangeLabel ?: formatMonthName(summary.month),
         isDatabaseEmpty,
-        rows.isNotEmpty() || isFiltered,
+        rows.isNotEmpty() || (isFiltered && rangeLabel == null),
     )
     val emptyMessage = if (visibleRows.isEmpty()) describeEmptyLog(emptyContext) else null
 

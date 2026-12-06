@@ -8,8 +8,13 @@ import java.time.YearMonth
 // the month as epoch millis: start inclusive, end exclusive, in the phone's zone like the Log
 data class MonthBounds(val startMillis: Long, val endMillis: Long)
 
-// rows count when afterMillis < occurredAt <= untilMillis
-data class BalanceWindow(val afterMillis: Long, val untilMillis: Long)
+// rows count when afterMillis < time <= untilMillis; an observed bound is an exact snapshot moment
+data class BalanceWindow(
+    val afterMillis: Long,
+    val untilMillis: Long,
+    val isAfterObserved: Boolean = false,
+    val isUntilObserved: Boolean = false,
+)
 
 enum class Account { BANK, CASH }
 
@@ -45,7 +50,13 @@ fun bankWindowOf(form: BalanceForm, bounds: MonthBounds, nowMillis: Long): Balan
     val default = defaultWindowOf(bounds, nowMillis)
     val after = form.bankStart.observedAt ?: default.afterMillis
     val until = form.bankNow.observedAt ?: default.untilMillis
-    return BalanceWindow(after, until)
+    return BalanceWindow(after, until, form.bankStart.observedAt != null, form.bankNow.observedAt != null)
+}
+
+// an sms row sits at its bank date's midnight, so against an exact snapshot moment it counts from when it arrived
+private fun timeAgainst(row: TransactionEntity, isObserved: Boolean): Long {
+    val isSms = row.entrySource == AppConfig.ENTRY_SMS && !row.isManual
+    return if (isObserved && isSms) row.capturedAt else row.occurredAt
 }
 
 // cash rows are cash, everything else (sms and manual bank entries) is the bank account
@@ -59,7 +70,8 @@ fun flowsOf(rows: List<TransactionEntity>, account: Account, window: BalanceWind
     var transferOut = 0L
     var logged = 0L
     for (row in rows) {
-        if (row.occurredAt <= window.afterMillis || row.occurredAt > window.untilMillis) continue
+        if (timeAgainst(row, window.isAfterObserved) <= window.afterMillis) continue
+        if (timeAgainst(row, window.isUntilObserved) > window.untilMillis) continue
         if (row.type == AppConfig.TYPE_TRANSFER) {
             if (transferTargetOf(row) == account) transferIn += row.amountPaise else transferOut += row.amountPaise
             continue

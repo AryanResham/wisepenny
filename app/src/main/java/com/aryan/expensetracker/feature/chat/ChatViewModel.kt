@@ -86,11 +86,10 @@ class ChatViewModel(
     private val hintState = MutableStateFlow<String?>(null)
     val hint: StateFlow<String?> = hintState.asStateFlow()
 
-    // true when the text was taken (the screen clears the box); false keeps the draft and maybe a hint
-    fun onSend(text: String): Boolean {
-        val route = takeRoute(text) ?: return false
-        viewModelScope.launch { runRoute(text.trim(), route) }
-        return true
+    // onSaved runs once the message is stored, so the screen clears the box only then; a failure keeps the draft
+    fun onSend(text: String, onSaved: () -> Unit) {
+        val route = takeRoute(text) ?: return
+        viewModelScope.launch { if (runRoute(text.trim(), route)) onSaved() }
     }
 
     // the same, run inline; tests call this so the whole turn finishes before they assert
@@ -144,11 +143,12 @@ class ChatViewModel(
         viewModelScope.launch { askSession.cancel(proposalId) }
     }
 
-    // Step 1: refuse what cannot be sent; Step 2: route it before any model call, a refusal becomes the hint
+    // Step 1: refuse what cannot be sent; Step 2: route it before any model call; a date reply needs no key
     private fun takeRoute(text: String): ChatRoute? {
         val question = text.trim()
-        if (question.isEmpty() || isWorkingState.value || !hasApiKey) return null
+        if (question.isEmpty() || isWorkingState.value) return null
         val route = routeMessage(question, replyTargetState.value != null, clock.today())
+        if (!hasApiKey && (route.mode == ChatMode.LOG || route.mode == ChatMode.ASK)) return null
         hintState.value = route.refusal
         if (route.refusal != null) return null
         return route

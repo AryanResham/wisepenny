@@ -53,7 +53,7 @@ fun buildThread(input: ThreadInput): List<ChatLine> {
     for (message in input.messages) {
         val day = input.clock.dayOf(message.createdAt)
         if (day != previousDay) {
-            lines.add(ChatLine.DaySeparator("day-$day", dayHeaderText(day.toEpochDay(), today).day))
+            lines.add(ChatLine.DaySeparator("day-$day-${message.id}", dayHeaderText(day.toEpochDay(), today).day))
         }
         previousDay = day
         if (message.role == AppConfig.CHAT_ROLE_BOT) {

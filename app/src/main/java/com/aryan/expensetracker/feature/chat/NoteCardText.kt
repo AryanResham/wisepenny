@@ -141,7 +141,7 @@ fun itemLineOf(item: ChatItemEntity, input: CardInput): NoteItemLine {
 fun askOf(input: CardInput): NoteAsk? {
     if (isAllUndone(input.items)) return null
     val item = input.items.filter { statusOf(it) == ItemStatus.ASKING }.minByOrNull { it.position } ?: return null
-    val loadedIds = readCandidateIds(item.candidateIdsJson).filter { it in input.rowsById }
+    val loadedIds = readCandidateIds(item.candidateIdsJson).filter { input.rowsById[it]?.chatMessageId == null && it in input.rowsById }
     if (loadedIds.isNotEmpty()) return pickAsk(item, loadedIds, input)
     return addAsk(item, input)
 }
