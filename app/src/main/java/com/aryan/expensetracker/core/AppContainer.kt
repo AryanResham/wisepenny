@@ -84,6 +84,7 @@ class AppContainer(context: Context) {
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
         .callTimeout(AppConfig.GEMINI_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(AppConfig.GEMINI_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
     val networkChecker: NetworkChecker = AndroidNetworkChecker(

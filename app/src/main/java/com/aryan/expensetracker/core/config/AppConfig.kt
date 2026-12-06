@@ -28,10 +28,10 @@ object AppConfig {
     )
     const val BANK_DATE_WITH_YEAR_FORMAT: String = "dd-MM-yyyy"
 
-    const val GEMINI_MODEL: String = "gemini-3.6-flash"
+    const val GEMINI_MODEL: String = "gemini-3.5-flash-lite"
     const val GEMINI_ENDPOINT: String =
         "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
-    const val GEMINI_TIMEOUT_SECONDS: Long = 30
+    const val GEMINI_TIMEOUT_SECONDS: Long = 90
 
     const val MAX_PROCESSING_ATTEMPTS: Int = 10
 

@@ -160,6 +160,7 @@ fun describeLlmFailure(reason: String): String {
     if (reason == AppConfig.LLM_REASON_NO_KEY) return NO_KEY_LINE
     if (reason == AppConfig.LLM_REASON_RATE_LIMITED) return "Gemini is busy right now. Try again in a minute."
     if (reason == AppConfig.LLM_REASON_DAILY_CAP) return "Today's Gemini allowance is used up. Chat works again tomorrow."
+    if (reason.contains("SocketTimeoutException") || reason.contains("InterruptedIOException")) return "Gemini is slow right now. Try again in a minute."
     if (reason.startsWith("network")) return "No connection, so chat cannot answer right now."
     return "Chat could not reach Gemini. Try again."
 }
