@@ -101,6 +101,7 @@ One short line above a block. Say WHAT it does, HOW, and WHY - in that order, on
 
 Keep them few and useful. They exist so a verifier can prove a task works without a phone.
 - Unit tests only for: money parsing and formatting, the SMS filter, the pipeline's decision logic (using in-memory fakes for DAOs, network, and Gemini), and pure display functions that make no Compose or Android calls (formatting, filtering, grouping).
+- Also allowed: ViewModel tests using the same in-memory fakes, and schema checks that read the exported `app/schemas` JSON and the migration SQL as plain text (no device, no Room runtime). They guard the user's data.
 - No UI tests. No instrumented tests.
 - A test file mirrors the file it tests: `MessagePipeline.kt` -> `MessagePipelineTest.kt`.
 

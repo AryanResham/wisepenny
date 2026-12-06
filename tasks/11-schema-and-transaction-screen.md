@@ -1,5 +1,100 @@
 # Task 11 - One schema migration + Transaction view/edit (roadmap phase 2)
 
+## Review amendments (BINDING)
+
+A plan review against the real code (branch `v2-rework`, HEAD `f8d2baa`). These override anything below that
+disagrees. Everything not listed here was checked and holds: file paths, class and DAO shapes, the
+`TransactionEntity` construction sites (only `MessagePipeline.newRow`, `stubTransaction`, `testRow`,
+`AutoTaggerTest`, all named-argument, so they compile on the new defaults), the frozen template ids
+(match `templates.json` and `AppConfig`), the migration SQL against what Room 2.8.2 generates from the new
+entities (column order, `NOT NULL`, `DEFAULT`, index names, `PRIMARY KEY` forms), `FakeTransactionDao` as the
+only `TransactionDao` implementer besides Room, and "no hex outside `DesignTokens.kt`".
+
+**Should-fix**
+
+- **A1 (unit 1) - 3.json can silently go stale.** `room.schemaLocation` is a plain KSP arg, not a declared
+  task output, and `gradle.properties` sets `org.gradle.caching=true`. A cache hit on `kspDebugKotlin` does
+  not rewrite `app/schemas/.../3.json`, so `MigrationSchemaTest` could compare the migration against an old
+  export and pass. Fix: after the last entity edit, run `gradlew.bat :app:kspDebugKotlin --rerun`, then
+  confirm with the "How to check 3.json against 2.json" diff, and commit 3.json from that run. If 3.json is
+  ever deleted to regenerate it, use `--rerun` too.
+- **A2 (unit 1) - entity defaults must be literals.** `@ColumnInfo(defaultValue = "'${AppConfig.TYPE_SPENT}'")`
+  ties schema history to a constant that can be renamed later, which then fails Room's validation on open.
+  The snippet is already changed to `"'SPENT'"` and `"'SMS'"`. Keep `0` for the booleans.
+- **A3 (unit 1) - `indices` key is absent for tables with no index.** `2.json` has no `indices` for
+  `payee_rules` and `processed_messages`; `month_balances` will not have one either. `getValue("indices")`
+  throws, which would fail tests 2 and 5 of `MigrationSchemaTest`. The test text is amended: read it
+  nullable and treat a missing key as empty.
+- **A4 (unit 2) - `MessagePipelineTest` has no inline credit or card message.** The only inline body is
+  `sentMessage(...)` (`upi_sent`); the real corpus is gitignored and must not be opened. Use these literals,
+  which match `templates.json`. Their dates are fixed, so do not reuse them for a supersede/dedup test (those
+  use `sentMessage`, whose date is today):
+  - card: `"Spent Rs.250.00 From HDFC Bank Card x1234 At Some Shop On 2026-12-05:10:30:00"`
+    (template `card_spent`, expects `method == "Card"`).
+  - credit: `"HDFC Bank: Rs.600.00 credited to a/c XX0904 on 05-12-26 by a/c linked to VPA ravi@okhdfc (UPI Ref No 123456789012)"`
+    (template `upi_credit`, direction CREDIT, expects `type == RECEIVED`, `method == "UPI"`).
+  - model-read row: keep using `message()` with `A_MODEL_TRANSACTION` (`templateId == null`, `method == null`).
+  - The superseded-row test reuses `sentMessage` twice, exactly like `aReplaceKeepsTheUsersOwnDecision`, with
+    `.copy(type = TYPE_TRANSFER, tag = "Travel", description = "work trip")` instead of the tag-only copy.
+- **A5 (unit 2) - missing imports the snippets do not show** (the build fails without them): `PipelineFakes.kt`
+  needs `AppConfig`; `LogFilters.kt` needs `feature.common.sumSpentPaise`; `TransactionsViewModel.kt` needs
+  `sumSpentPaise` and `sumReceivedPaise`; `SpendingCard.kt` and `TransactionRow.kt` swap
+  `formatSignedRupees` for `formatTypedRupees`, and `TransactionRow.kt` swaps `amountColor` for
+  `amountColorForType`; `AgentTools.kt` needs `spentPaiseOf`. Remove imports a file no longer uses.
+- **A6 (unit 4) - `ChoicePills` snippet omits `PillChip`'s third parameter.** `PillChip(label, isSelected,
+  onClick)` has a required `onClick`. Each chip is
+  `PillChip(option, option == selected) { onPick(if (option == selected) null else option) }`.
+  `FlowRow` needs `@OptIn(ExperimentalLayoutApi::class)` on `ChoicePills`, as `TagPicker` already has.
+- **A7 (unit 4) - view and edit mode need a root Column.** `DetailView` and `DetailEdit` each start with
+  `Column(Modifier.fillMaxSize())` holding top bar, `weight(1f)` body and (view mode) the Edit bar; without it
+  `weight(1f)` has no parent and the Edit bar is not pinned to the bottom. The `AmountField("Amount (₹)",
+  form.amountText)` line in `DetailEdit` is shorthand: the call passes the third `onChange` argument like the
+  other fields.
+- **A8 (RULEBOOK section 8) - needs the user's yes, not a builder's judgement.** Section 8 allows unit tests
+  only for money, the SMS filter, pipeline logic and pure display functions. This task also adds
+  `Migration2To3Test`, `MigrationSchemaTest` (reads the exported JSON), `EditFormTest` (input parsing) and
+  `TransactionDetailViewModelTest` (a ViewModel test, which `TransactionsViewModelTest` already sets a
+  precedent for). They are what decision 2 rests on, so they stay in scope, but the user should confirm the
+  RULEBOOK section 8 list is widened to cover them. A review cannot edit RULEBOOK; if the user declines, drop
+  only the two Migration tests and keep the manual 3.json diff.
+
+**Nits**
+
+- **A9 (unit 4)** Done-when "every new file is 20-200 lines": `DetailEdit.kt` (top bar, nine form items, two
+  data classes) can pass 200. RULEBOOK allows 300 when a split would read worse; treat 300 as the ceiling
+  for that one file. Do not split it into a sub-folder (decision 15).
+- **A10 (unit 5)** Use `navController.navigate(Routes.transactionDetail(id)) { launchSingleTop = true }` so a
+  double tap on one row cannot stack two detail screens.
+- **A11 (unit 2)** `"Bank · added by you"` is written twice (`SOURCE_MANUAL` in `RowText.kt`,
+  `SOURCE_MANUAL_BANK` in `DetailText.kt`). Fine as two private constants; if a builder prefers one, put it in
+  `AppConfig` and delete both.
+- **A12 (unit 3 tests) - SHOULD-FIX, unit 3 goes red without it.** `FakeTransactionDao.observeById` is
+  `flowOf(...)`: it emits once and never re-emits after `update`, so `viewModel.row.value` stays the row as it
+  was when the ViewModel was built, and `save()` computes `ruleChangeFor(before, after)` from that stale
+  `before`. Rules for `TransactionDetailViewModelTest`: insert the row before building the ViewModel; do ONE
+  `startEdit` / change / `save` per ViewModel (never tag, then clear, in the same ViewModel); assert on
+  `transactionDao.rows` and the rule DAO, never on `viewModel.row.value` after a save. The "clearing the tag"
+  test therefore seeds the row already tagged `"Food"` and
+  `FakePayeeRuleDao(listOf(PayeeRuleEntity("SWIGGY", "Food", 0L)))`, builds the ViewModel, then does a single
+  `startEdit`, clears the tag, `save`, and asserts `autoTagger.tagFor("SWIGGY", 45000)` is not `Food` and the
+  stored row's tag is null.
+- **A15 (unit 2)** The `DisplayFormat.kt` line "keep `amountColor(direction)`, chat still uses it" is wrong:
+  only `TransactionRow` and the single-row `TagSheet` call it, and chat does not. Keep the function anyway
+  (`DisplayFormat.kt` is not in unit 5's file list, so deleting it would break the "touch only the listed files"
+  rule); it becomes unused after unit 5, which is accepted.
+- **A16 (unit 2 tests)** The existing `RowTextTest.metaLineJoinsMethodSourceAndTime` has a `card_spent` case as
+  well as the `upi_sent` one. The card case needs `method = AppConfig.METHOD_CARD`, the UPI case
+  `method = AppConfig.METHOD_UPI`, and the null case `method = null`; `templateId` no longer drives the line.
+- **A17 (unit 1 tests)** `MigrationSchemaTest` resolves the schema directory with the same two-path fallback
+  `ExtractionFixtures.realTemplates()` uses (`schemas/<db>` then `app/schemas/<db>`), so running from the
+  project root or an IDE does not fail with a misleading "missing 3.json".
+- **A13 (header)** "last commit `09e4ac6`" is task 10's last code commit; `HEAD` is `f8d2baa`, a docs-only
+  commit on top. Same code.
+- **A14 (unit 3)** `parseAmountToPaise` accepts exponent text such as `1e3` (it is `BigDecimal`). Harmless
+  for a text field; no change.
+
+---
+
 Read `RULEBOOK.md` first, then `tasks/ROADMAP.md` (phase 2, and skim phases 3-7 so you know why each
 column exists). Design: `design-handoff/version 2/HANDOFF.md` (section 5 "Transaction view + edit"),
 `design-handoff/version 2/screens/Txn.dc.html` (markup reference for every number below) and
@@ -147,10 +242,10 @@ Every field has a Kotlin default equal to its database default, so `stubTransact
 `defaultValue = "NULL"` makes Room's validation fail.
 ```kotlin
     // SPENT / RECEIVED / TRANSFER: the user's view of the row; totals read this, never direction
-    @ColumnInfo(defaultValue = "'${AppConfig.TYPE_SPENT}'") val type: String = AppConfig.TYPE_SPENT,
+    @ColumnInfo(defaultValue = "'SPENT'") val type: String = AppConfig.TYPE_SPENT,
     // BANK_TO_CASH / CASH_TO_BANK when type is TRANSFER, null otherwise
     val transferDirection: String? = null,
-    @ColumnInfo(defaultValue = "'${AppConfig.ENTRY_SMS}'") val entrySource: String = AppConfig.ENTRY_SMS,
+    @ColumnInfo(defaultValue = "'SMS'") val entrySource: String = AppConfig.ENTRY_SMS,
     // a bank entry the user added with no sms behind it, such as a cheque
     @ColumnInfo(defaultValue = "0") val isManual: Boolean = false,
     // one of AppConfig.PAYMENT_METHODS, or null when nothing says how it was paid
@@ -161,6 +256,8 @@ Every field has a Kotlin default equal to its database default, so `stubTransact
     val chatMessageId: Long? = null,
 ```
 Imports: `androidx.room.ColumnInfo`, `com.aryan.expensetracker.core.config.AppConfig`.
+The `defaultValue` strings are literals on purpose (amendment A2): they are schema history, like the
+migration SQL, and must not follow an `AppConfig` rename.
 
 ### New entities
 No `defaultValue` anywhere in the new tables: they start empty, so the database needs no defaults.
@@ -377,7 +474,9 @@ Tests (each a plain loop over the maps; `MIGRATION_2_3_STATEMENTS` is the list u
 4. `the number of add column statements equals the number of new columns`.
 5. `tables that already existed are untouched`: for `payee_rules`, `pending_messages`,
    `processed_messages`, `createSql` and `indices` are equal in 2 and 3. For `transactions`, `indices` are
-   equal.
+   equal. Read `indices` with `entity["indices"]` (nullable), never `getValue`: Room omits the key for a
+   table with no index (`payee_rules`, `processed_messages`, `month_balances` have none). Tests 2 and 5 treat
+   a missing key as an empty array.
 
 ### How to check 3.json against 2.json by hand (verifier, no phone)
 `git diff --no-index app/schemas/com.aryan.expensetracker.core.db.AppDatabase/2.json app/schemas/com.aryan.expensetracker.core.db.AppDatabase/3.json`
@@ -386,7 +485,8 @@ must show exactly:
 - In `transactions`: `createSql` ends with
   ``, `type` TEXT NOT NULL DEFAULT 'SPENT', `transferDirection` TEXT, `entrySource` TEXT NOT NULL DEFAULT 'SMS', `isManual` INTEGER NOT NULL DEFAULT 0, `method` TEXT, `isApprox` INTEGER NOT NULL DEFAULT 0, `yourSharePaise` INTEGER, `chatMessageId` INTEGER)``.
   There are eight new `fields`, and the four NOT NULL ones carry `"defaultValue"`. No `''SPENT''`
-  (double-quoted) anywhere. The `indices` are unchanged.
+  (double-quoted) anywhere. The `indices` are unchanged. Room's JSON writer may print an apostrophe as
+  `'`; that is the same character, so read the checklist against the parsed value, not the raw bytes.
 - Five new entities: `month_balances`, `chat_messages`, `chat_items`, `recurring_charges`,
   `balance_snapshots`, with the indices listed above.
 - `payee_rules`, `pending_messages`, `processed_messages`: no change at all.
