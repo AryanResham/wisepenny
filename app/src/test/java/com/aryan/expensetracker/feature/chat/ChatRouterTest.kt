@@ -47,10 +47,18 @@ class ChatRouterTest {
     }
 
     @Test
-    fun replyThatIsNotADateIsRefused() {
+    fun replyThatIsNotADateEdits() {
         val route = routeMessage("that was cash", true, today)
-        assertNull(route.mode)
-        assertEquals(REFUSAL_REPLY_ONLY_DATES, route.refusal)
+        assertEquals(ChatMode.EDIT, route.mode)
+        assertNull(route.refusal)
+    }
+
+    @Test
+    fun editRowsRouteByTheReplyFlag() {
+        assertEquals(ChatMode.EDIT, routeMessage("80 was cash", true, today).mode)
+        assertEquals(ChatMode.EDIT, routeMessage("why 86?", true, today).mode)
+        assertEquals(ChatMode.REDATE, routeMessage("1st dec", true, today).mode)
+        assertEquals(ChatMode.LOG, routeMessage("80 was cash", false, today).mode)
     }
 
     @Test
@@ -58,5 +66,21 @@ class ChatRouterTest {
         val route = routeMessage("1".repeat(1001), false, today)
         assertNull(route.mode)
         assertEquals(REFUSAL_TOO_LONG, route.refusal)
+    }
+
+    @Test
+    fun bareAcknowledgementIsRefused() {
+        for (text in listOf("yes", " Yeah. ", "OK!", "nope", "Sure?", "no")) {
+            val route = routeMessage(text, false, today)
+            assertNull(text, route.mode)
+            assertEquals(text, REFUSAL_BARE_ACK, route.refusal)
+        }
+    }
+
+    @Test
+    fun ackWordsOnlyRefuseWhenAloneAndNotAReply() {
+        assertEquals(ChatMode.EDIT, routeMessage("yes", true, today).mode)
+        assertEquals(ChatMode.ASK, modeOf("okay"))
+        assertEquals(ChatMode.LOG, modeOf("yes 120 chai"))
     }
 }

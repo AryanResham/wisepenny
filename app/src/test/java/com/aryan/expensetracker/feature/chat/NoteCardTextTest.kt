@@ -149,6 +149,28 @@ class NoteCardTextTest {
     }
 
     @Test
+    fun `a near ask lists the sms pills then bank, cash and skip with no primary choice`() {
+        val first = testRow(7, 16_200, "ARPIT KUMAR", "2026-12-04").copy(method = AppConfig.METHOD_UPI)
+        val second = testRow(8, 16_400, "SHOP TWO", "2026-12-04").copy(method = AppConfig.METHOD_UPI)
+        val near = item(1, AppConfig.RESOLUTION_ASKING).copy(candidateIdsJson = "[7,8]")
+        val card = cardOf(listOf(near), listOf(first, second))
+        val ask = card.ask!!
+        assertEquals("No exact SMS for Paan (₹160). Close ones on 4 Dec. Which was it?", ask.text)
+        assertEquals(listOf(7L, 8L, null, null, null), ask.choices.map { it.candidateId })
+        assertEquals(listOf("Add as bank", "Add as cash", "Skip"), ask.choices.takeLast(3).map { it.label })
+        assertFalse(ask.choices.any { it.isPrimary })
+        assertEquals("2 close SMS", card.items[0].meta)
+    }
+
+    @Test
+    fun `a matched approximate item shows no tilde`() {
+        val matched = item(1, AppConfig.RESOLUTION_MATCHED, amountPaise = 51_200).copy(isApprox = true)
+        assertEquals("₹512", cardOf(listOf(matched)).items[0].amountText)
+        assertEquals("₹512", cardTotalOf(listOf(matched)))
+        assertEquals("Fri, 4 Dec", cardDateLineOf(message(), listOf(matched)))
+    }
+
+    @Test
     fun `an undone card asks nothing and only the first asking item is asked`() {
         val undone = listOf(item(1, AppConfig.RESOLUTION_ASKING).copy(isUndone = true))
         assertNull(cardOf(undone).ask)

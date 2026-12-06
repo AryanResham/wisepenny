@@ -23,15 +23,9 @@ object GeminiSchemas {
     }
     """
 
-    // the LOG call: a date for the note and its items; strings for amounts so money never becomes a float
-    val QUICK_LOG: String = """
-    {
-      "type": "object",
-      "properties": {
-        "date":  { "type": "string", "nullable": true },
-        "items": {
-          "type": "array",
-          "items": {
+    // one parsed note item; the LOG call and an ADD edit of a reply share it
+    private val NOTE_ITEM: String = """
+          {
             "type": "object",
             "properties": {
               "amount":      { "type": "string" },
@@ -41,13 +35,57 @@ object GeminiSchemas {
               "approx":      { "type": "boolean" },
               "your_share":  { "type": "string", "nullable": true },
               "direction":   { "type": "string", "enum": ["debit", "credit"] },
-              "date":        { "type": "string", "nullable": true }
+              "date":        { "type": "string", "nullable": true },
+              "date_to":     { "type": "string", "nullable": true }
             },
             "required": ["amount", "description", "direction"]
           }
+    """
+
+    private val NULLABLE_NOTE_ITEM: String =
+        NOTE_ITEM.replaceFirst("\"type\": \"object\",", "\"type\": \"object\", \"nullable\": true,")
+
+    // the LOG call: a date for the note and its items; strings for amounts so money never becomes a float
+    val QUICK_LOG: String = """
+    {
+      "type": "object",
+      "properties": {
+        "date":  { "type": "string", "nullable": true },
+        "date_to": { "type": "string", "nullable": true },
+        "items": {
+          "type": "array",
+          "items": $NOTE_ITEM
         }
       },
       "required": ["items"]
+    }
+    """
+
+    // a reply to a note: edits by item index, or one question; strings for money, HH:mm for a time
+    val REPLY_EDITS: String = """
+    {
+      "type": "object",
+      "properties": {
+        "ask_user": { "type": "string", "nullable": true },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": { "type": "string", "enum": ["MOVE", "MOVE_ANY", "SET_AMOUNT", "REMOVE", "ADD", "SET_SHARE"] },
+              "index":  { "type": "integer", "nullable": true },
+              "date":   { "type": "string", "nullable": true },
+              "time":   { "type": "string", "nullable": true },
+              "amount": { "type": "string", "nullable": true },
+              "share":  { "type": "string", "nullable": true },
+              "dates":  { "type": "array", "items": { "type": "string" }, "nullable": true },
+              "item":   $NULLABLE_NOTE_ITEM
+            },
+            "required": ["action"]
+          }
+        }
+      },
+      "required": ["edits"]
     }
     """
 }

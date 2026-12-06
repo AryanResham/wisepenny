@@ -1,5 +1,11 @@
 package com.aryan.expensetracker.feature.chat
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,12 +20,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,7 +35,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.config.AppConfig
@@ -49,11 +56,20 @@ data class InputActions(
     val onCancelReply: () -> Unit,
 )
 
-// the strip above the box while replying, the router's hint line, then the box and the send button
+// the quote chip above the box while replying, the router's hint line, then the box and the send button
 @Composable
 fun ChatInputBar(state: InputState, actions: InputActions) {
+    // the last quote is kept so the text does not vanish while the chip slides out
+    var lastQuote by remember { mutableStateOf("") }
+    if (state.replyQuote != null) lastQuote = state.replyQuote
     Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        if (state.replyQuote != null) ReplyStrip(state.replyQuote, actions.onCancelReply)
+        AnimatedVisibility(
+            visible = state.replyQuote != null,
+            enter = slideInVertically { it / 2 } + fadeIn(tween(AppConfig.REPLY_CHIP_ANIM_MILLIS)),
+            exit = slideOutVertically { it / 2 } + fadeOut(tween(AppConfig.REPLY_CHIP_ANIM_MILLIS)),
+        ) {
+            ReplyChip(lastQuote, actions.onCancelReply)
+        }
         if (state.hint != null) {
             Text(
                 text = state.hint,
@@ -66,41 +82,42 @@ fun ChatInputBar(state: InputState, actions: InputActions) {
     }
 }
 
+// one slim line: a thin accent bar, the quoted note, a small X; part of the column, so it never covers the list
 @Composable
-private fun ReplyStrip(quote: String, onCancel: () -> Unit) {
+private fun ReplyChip(quote: String, onCancel: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     val barColor = LocalExtraColors.current.accentLine
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(LocalExtraColors.current.askFill)
-            .drawBehind { drawRect(color = barColor, size = Size(3.dp.toPx(), size.height)) }
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Replying to your note",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
-            )
+    val chipShape = RoundedCornerShape(10.dp)
+    Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(chipShape)
+                .background(scheme.surface)
+                .border(1.dp, scheme.outlineVariant, chipShape)
+                .drawBehind { drawRect(color = barColor, size = Size(3.dp.toPx(), size.height)) }
+                .padding(start = 11.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = quote,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-        }
-        Box(
-            modifier = Modifier.size(44.dp).clickable(role = Role.Button, onClick = onCancel),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Cancel reply",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
+            Box(
+                modifier = Modifier.size(36.dp).clickable(role = Role.Button, onClick = onCancel),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = LineIcons.Close,
+                    contentDescription = "Cancel reply",
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
     }
 }
@@ -114,7 +131,7 @@ private fun InputRow(state: InputState, actions: InputActions) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -127,10 +144,10 @@ private fun InputRow(state: InputState, actions: InputActions) {
             maxLines = AppConfig.CHAT_INPUT_MAX_LINES,
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 48.dp)
+                .heightIn(min = 44.dp)
                 .background(scheme.surface, boxShape)
                 .border(1.dp, scheme.outline, boxShape)
-                .padding(horizontal = 18.dp, vertical = 13.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             decorationBox = { innerField ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (state.draft.isEmpty()) {
@@ -146,7 +163,7 @@ private fun InputRow(state: InputState, actions: InputActions) {
         )
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(if (canSend) scheme.primary else scheme.primary.copy(alpha = AppConfig.DISABLED_CONTENT_ALPHA))
                 .clickable(enabled = canSend, role = Role.Button, onClick = actions.onSend),

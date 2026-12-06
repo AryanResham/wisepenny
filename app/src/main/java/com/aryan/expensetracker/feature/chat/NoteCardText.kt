@@ -40,6 +40,7 @@ data class NoteItemLine(
     val status: ItemStatus,
     val isWarning: Boolean,       // drawn in the warning colour, semibold
     val openTransactionId: Long?, // tap target; null when nothing live to open
+    val isHighlighted: Boolean,   // a reply just changed this entry, so the card flashes it
 )
 
 data class AskChoice(val label: String, val resolution: String, val candidateId: Long?, val isPrimary: Boolean)
@@ -63,6 +64,7 @@ data class CardInput(
     val items: List<ChatItemEntity>,
     val rowsById: Map<Long, TransactionEntity>,
     val zone: ZoneId,
+    val highlightedItemIds: Set<Long> = emptySet(),
 )
 
 fun noteCardOf(input: CardInput): NoteCard = NoteCard(
@@ -107,7 +109,7 @@ fun cardDateLineOf(message: ChatMessageEntity, items: List<ChatItemEntity>): Str
     if (previousDay != null) builder.append("${DOT}moved from ${previousDay.format(SHORT_DAY_FORMATTER)}")
     val kept = keptItems(items)
     if (isAllCredit(kept)) builder.append("${DOT}money in")
-    if (kept.any { it.isApprox }) builder.append("${DOT}approx amount")
+    if (kept.any { isShownApprox(it) }) builder.append("${DOT}approx amount")
     return builder.toString()
 }
 
@@ -116,7 +118,7 @@ fun cardTotalOf(items: List<ChatItemEntity>): String {
     var totalPaise = 0L
     for (item in kept) totalPaise += item.amountPaise
     val credit = if (isAllCredit(kept)) "+" else ""
-    val approx = if (kept.any { it.isApprox }) "~" else ""
+    val approx = if (kept.any { isShownApprox(it) }) "~" else ""
     return "$credit$approx${formatRupees(totalPaise)}"
 }
 
@@ -130,10 +132,11 @@ fun itemLineOf(item: ChatItemEntity, input: CardInput): NoteItemLine {
         description = item.description,
         amountText = amountTextOf(item),
         isCredit = item.direction == AppConfig.DIRECTION_CREDIT,
-        meta = metaOf(item, status, row, input.zone),
+        meta = metaOf(item, status, row, input),
         status = status,
         isWarning = status == ItemStatus.ASKING,
         openTransactionId = if (isOpenable) item.transactionId else null,
+        isHighlighted = item.id in input.highlightedItemIds,
     )
 }
 
@@ -192,15 +195,19 @@ private fun readDay(text: String?): LocalDate? {
 
 private fun amountTextOf(item: ChatItemEntity): String {
     val credit = if (item.direction == AppConfig.DIRECTION_CREDIT) "+" else ""
-    val approx = if (item.isApprox) "~" else ""
+    val approx = if (isShownApprox(item)) "~" else ""
     return "$credit$approx${formatRupees(item.amountPaise)}"
 }
 
-private fun metaOf(item: ChatItemEntity, status: ItemStatus, row: TransactionEntity?, zone: ZoneId): String {
+// a matched item carries the real sms amount, so the guess marker goes
+private fun isShownApprox(item: ChatItemEntity): Boolean =
+    item.isApprox && item.resolution != AppConfig.RESOLUTION_MATCHED
+
+private fun metaOf(item: ChatItemEntity, status: ItemStatus, row: TransactionEntity?, input: CardInput): String {
     if (status == ItemStatus.SKIPPED) return "Skipped"
-    if (status == ItemStatus.ASKING) return askingMetaOf(item)
+    if (status == ItemStatus.ASKING) return askingMetaOf(item, input)
     val base = when (status) {
-        ItemStatus.MATCHED -> matchedMetaOf(row, zone)
+        ItemStatus.MATCHED -> matchedMetaOf(row, input.zone)
         ItemStatus.CASH -> if (item.methodHint.equals(AppConfig.METHOD_HINT_CASH, true)) "Cash · you said cash" else "Cash · added by you"
         else -> "Bank · added by you, no SMS"
     }
@@ -213,18 +220,38 @@ private fun matchedMetaOf(row: TransactionEntity?, zone: ZoneId): String {
     return "Matched$DOT${listOfNotNull(row.method, formatTimeOfDay(row.occurredAt, zone)).joinToString(" ")}"
 }
 
-private fun askingMetaOf(item: ChatItemEntity): String {
-    if (item.isApprox) return "Approx · not matched to SMS"
+private fun askingMetaOf(item: ChatItemEntity, input: CardInput): String {
     val count = readCandidateIds(item.candidateIdsJson).size
-    return if (count > 0) "$count SMS match" else TITLE_NO_MATCH
+    if (count > 0) return if (isNearAsk(item, input)) "$count close SMS" else "$count SMS match"
+    if (item.isApprox) return "Approx · not matched to SMS"
+    return TITLE_NO_MATCH
+}
+
+// near when the note is a guess or any offered row differs from the note's amount
+private fun isNearAsk(item: ChatItemEntity, input: CardInput): Boolean {
+    if (item.isApprox) return true
+    return readCandidateIds(item.candidateIdsJson).any {
+        val row = input.rowsById[it]
+        row != null && row.amountPaise != item.amountPaise
+    }
 }
 
 private fun pickAsk(item: ChatItemEntity, ids: List<Long>, input: CardInput): NoteAsk {
-    val text = "${ids.size} bank SMS match ${item.description} (${formatRupees(item.amountPaise)}). Which one was it?"
+    val isNear = isNearAsk(item, input)
+    val amount = formatRupees(item.amountPaise)
+    val text = if (isNear) {
+        "No exact SMS for ${item.description} ($amount). Close ones on ${itemDayText(item, input)}. Which was it?"
+    } else {
+        "${ids.size} bank SMS match ${item.description} ($amount). Which one was it?"
+    }
     val choices = mutableListOf<AskChoice>()
     for (id in ids) {
         val row = input.rowsById[id] ?: continue
         choices.add(AskChoice(candidateLabelOf(row, input.zone), AppConfig.RESOLUTION_MATCHED, id, false))
+    }
+    if (isNear) {
+        choices.add(AskChoice("Add as bank", AppConfig.RESOLUTION_BANK, null, false))
+        choices.add(AskChoice("Add as cash", AppConfig.RESOLUTION_CASH, null, false))
     }
     choices.add(AskChoice(SKIP_LABEL, AppConfig.RESOLUTION_SKIPPED, null, false))
     return NoteAsk(item.id, text, choices)

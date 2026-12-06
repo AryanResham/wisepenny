@@ -20,7 +20,8 @@ class NoteParserTest {
     @Test
     fun promptCarriesTodayAndEveryTag() {
         val prompt = buildNotePrompt(LocalDate.of(2026, 12, 5))
-        assertTrue(prompt.contains("2026-12-05"))
+        assertTrue(prompt.contains("Today is Saturday, 2026-12-05."))
+        assertTrue(prompt.contains(WEEKDAY_RULE))
         for (tag in AppConfig.TAGS) assertTrue(tag, prompt.contains(tag))
     }
 

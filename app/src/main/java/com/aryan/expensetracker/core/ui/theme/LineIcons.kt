@@ -28,6 +28,7 @@ object LineIcons {
     val Undo: ImageVector = strokeIcon("Undo", "M8 6l-4 4 4 4M4 10h11a5 5 0 0 1 0 10h-3", 2f)
     val Send: ImageVector = strokeIcon("Send", "M5 12h13M13 6l6 6-6 6", 2f)
     val Check: ImageVector = strokeIcon("Check", "M5 12.5l4.5 4.5L19 7.5", 2.2f)
+    val Reply: ImageVector = strokeIcon("Reply", "M10 6l-6 6 6 6M4 12h10a6 6 0 0 1 6 6", 2f)
     val Close: ImageVector = strokeIcon("Close", "M6 6l12 12M18 6L6 18", 2f)
     val Sliders: ImageVector = strokeIcon(
         "Sliders",

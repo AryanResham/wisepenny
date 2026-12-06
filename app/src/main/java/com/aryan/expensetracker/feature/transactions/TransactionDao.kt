@@ -71,15 +71,16 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     fun observeById(id: Long): Flow<TransactionEntity?>
 
-    // a note item's possible sms rows: same amount and direction, inside the window, not a transfer,
+    // a note item's possible sms rows: amount inside the band, same direction, inside the window, not a transfer,
     // not a row the user added, and not already claimed by another note (decision 7)
     @Query(
-        "SELECT * FROM transactions WHERE amountPaise = :amountPaise AND direction = :direction " +
+        "SELECT * FROM transactions WHERE amountPaise BETWEEN :minPaise AND :maxPaise AND direction = :direction " +
             "AND occurredAt >= :from AND occurredAt < :until AND entrySource = 'SMS' AND isManual = 0 " +
             "AND type != 'TRANSFER' AND chatMessageId IS NULL ORDER BY occurredAt"
     )
     suspend fun findMatchCandidates(
-        amountPaise: Long,
+        minPaise: Long,
+        maxPaise: Long,
         direction: String,
         from: Long,
         until: Long,

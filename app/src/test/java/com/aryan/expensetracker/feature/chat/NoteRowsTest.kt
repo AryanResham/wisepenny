@@ -67,6 +67,18 @@ class NoteRowsTest {
     }
 
     @Test
+    fun aNearMatchTakesTheSmsAmountAndCapsTheShare() {
+        val smaller = testRow(1, 5_000L, "SHOP", "2026-12-02")
+        assertEquals(5_000L, applyMatch(smaller, item()).yourSharePaise)
+        val recorded = matchedItem(item(), smaller)
+        assertEquals(5_000L, recorded.amountPaise)
+        assertEquals(5_000L, recorded.yourSharePaise)
+        val larger = matchedItem(item(), testRow(2, 12_500L, "SHOP", "2026-12-02"))
+        assertEquals(12_500L, larger.amountPaise)
+        assertEquals(6_000L, larger.yourSharePaise)
+    }
+
+    @Test
     fun undoGivesBackTheOriginalRow() {
         val original = testRow(1, 12_000L, "SHOP", "2026-12-02", tag = "Travel", description = "old")
         val chatItem = item()

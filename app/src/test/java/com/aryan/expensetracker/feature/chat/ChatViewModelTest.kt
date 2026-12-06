@@ -1,10 +1,12 @@
 package com.aryan.expensetracker.feature.chat
 
 import com.aryan.expensetracker.core.config.AppConfig
+import com.aryan.expensetracker.core.db.entity.ChatItemEntity
 import com.aryan.expensetracker.core.db.entity.ChatMessageEntity
 import com.aryan.expensetracker.core.llm.AgentTools
 import com.aryan.expensetracker.core.llm.GeminiAgent
 import com.aryan.expensetracker.core.llm.LlmClient
+import com.aryan.expensetracker.core.result.AppResult
 import com.aryan.expensetracker.pipeline.DatabaseWriter
 import com.aryan.expensetracker.pipeline.FakePayeeRuleDao
 import com.aryan.expensetracker.pipeline.FakeTransactionDao
@@ -53,8 +55,13 @@ class ChatViewModelTest {
         val tools = AgentTools(transactionDao, payeeRuleDao, json, TEST_ZONE)
         val agent = GeminiAgent(client, json, TEST_ZONE) { LocalDate.of(2026, 12, 5) }
         val writer = NoteWriter(transactionDao, clock) { "manual-${++hashCount}" }
-        val logger = QuickLogger(chatDao, writer, DatabaseWriter { block -> block() }, json, clock)
-        val deps = ChatDeps(AskSession(agent, tools, chatDao, clock), NoteParser(client), logger, chatDao, transactionDao)
+        val databaseWriter = DatabaseWriter { block -> block() }
+        val logger = QuickLogger(chatDao, writer, databaseWriter, json, clock)
+        val applier = ReplyApplier(chatDao, writer, databaseWriter, json, clock)
+        val editor = ReplyEditor(ReplyParser(client), applier, chatDao, clock)
+        val deps = ChatDeps(
+            AskSession(agent, tools, chatDao, clock), NoteParser(client), logger, chatDao, transactionDao, editor,
+        )
         return ChatViewModel(deps, hasApiKey, clock)
     }
 
@@ -325,5 +332,330 @@ class ChatViewModelTest {
         val lines = linesOf(reopened)
         assertEquals("how much in october", (lines[0] as ChatLine.UserNote).text)
         assertEquals("You spent 570.", (lines[1] as ChatLine.Answer).text)
+    }
+
+    // ---- replies to a note (task 17) ----
+
+    private val twoCashNote = """{"date":"2026-12-03","items":[
+        {"amount":"86","description":"To Powai","direction":"debit","method_hint":"cash"},
+        {"amount":"80","description":"From Powai","direction":"debit","method_hint":"cash"}]}"""
+
+    private fun ok(body: String): AppResult<String> = AppResult.Success(body)
+
+    private fun reply(vararg edits: String, ask: String? = null): AppResult<String> {
+        val question = if (ask == null) "" else """"ask_user":"$ask","""
+        return ok("""{$question"edits":[${edits.joinToString(",")}]}""")
+    }
+
+    private fun clientOf(vararg answers: AppResult<String>) = ReplayingLlmClient(emptyList(), answers.toList())
+
+    // logs the note (message 1), swipes it, and sends the reply (message 2)
+    private suspend fun logThenReply(viewModel: ChatViewModel, note: String, text: String): Boolean {
+        viewModel.send(note)
+        viewModel.startReply(1)
+        return viewModel.send(text)
+    }
+
+    private fun replyLineOf(viewModel: ChatViewModel): ChatLine.ReplyResult =
+        linesOf(viewModel).filterIsInstance<ChatLine.ReplyResult>().last()
+
+    private fun editMessage(): ChatMessageEntity = chatDao.messages.value.first { it.mode == AppConfig.CHAT_MODE_EDIT }
+
+    @Test
+    fun `a reply makes one model call with only the note, the reply and item lines`() = runTest {
+        val client = clientOf(
+            ok(twoCashNote),
+            reply("""{"action":"MOVE","index":0,"date":"2026-12-02","time":"00:00"}"""),
+        )
+        val viewModel = buildViewModel(client)
+
+        logThenReply(viewModel, "86 and 80 to and from powai", "this is tuesday actually")
+
+        assertEquals(2, client.sentJsonTexts.size)
+        val text = client.sentJsonTexts[1]
+        assertTrue(text.contains("NOTE:\n86 and 80 to and from powai"))
+        assertTrue(text.contains("REPLY:\nthis is tuesday actually"))
+        assertTrue(text.contains("0 | 86 | debit | 2026-12-03 (Thu) | cash"))
+        assertTrue(text.contains("1 | 80 | debit | 2026-12-03 (Thu) | cash"))
+        assertFalse(text.contains("To Powai"))
+        val moved = transactionDao.rows.first { it.amountPaise == 8_600L }
+        assertEquals(epochOf("2026-12-02"), moved.occurredAt)
+        assertEquals("2026-12-02", chatDao.items.value[0].itemDate)
+        assertNull(chatDao.items.value[1].itemDate)
+        assertTrue(replyLineOf(viewModel).canUndo)
+        assertTrue(viewModel.replyTarget.value == null)
+    }
+
+    @Test
+    fun `moving a matched item re-matches on the new day and frees the old sms`() = runTest {
+        transactionDao.rows.add(testRow(1, 8_600, "POWAI CAFE", "2026-12-03"))
+        transactionDao.rows.add(testRow(2, 8_600, "UBER", "2026-11-20"))
+        val note = """{"date":"2026-12-03","items":[{"amount":"86","description":"Powai","category":"Food","direction":"debit"}]}"""
+        val client = clientOf(ok(note), reply("""{"action":"MOVE","index":0,"date":"2026-11-20"}"""))
+        val viewModel = buildViewModel(client)
+
+        logThenReply(viewModel, "86 powai", "no it was nov 20th actually")
+
+        val old = transactionDao.rows.first { it.id == 1L }
+        assertNull(old.chatMessageId)
+        assertNull(old.tag)
+        assertNull(old.description)
+        assertEquals(1L, transactionDao.rows.first { it.id == 2L }.chatMessageId)
+        val item = chatDao.items.value.single()
+        assertEquals(AppConfig.RESOLUTION_MATCHED, item.resolution)
+        assertEquals(2L, item.transactionId)
+    }
+
+    @Test
+    fun `a note over a day range links the one day with the sms and asks on a tie`() = runTest {
+        transactionDao.rows.add(testRow(1, 8_600, "UBER", "2026-12-04"))
+        transactionDao.rows.add(testRow(2, 10_600, "CAFE", "2026-12-02"))
+        transactionDao.rows.add(testRow(3, 10_600, "CAFE", "2026-12-03"))
+        transactionDao.rows.add(testRow(4, 14_000, "VADA", "2026-11-28"))
+        transactionDao.rows.add(testRow(5, 50_000, "MALL", "2026-12-03"))
+        val note = """{"date":"2026-12-02","date_to":"2026-12-05","items":[
+            {"amount":"86","description":"Travel","direction":"debit"},
+            {"amount":"106","description":"Food","direction":"debit"},
+            {"amount":"140","description":"Vadapav","direction":"debit"},
+            {"amount":"500","description":"Samaan","direction":"debit","approx":true}]}"""
+        val viewModel = buildViewModel(clientOf(ok(note)))
+
+        viewModel.send("86 travel / 106 food / 140 vadapav, hangout on 2nd-5th dec")
+
+        val items = chatDao.items.value
+        assertEquals(AppConfig.RESOLUTION_MATCHED, items[0].resolution)
+        assertEquals(1L, items[0].transactionId)
+        assertEquals("2026-12-04", items[0].itemDate)
+        assertEquals(AppConfig.RESOLUTION_ASKING, items[1].resolution)
+        assertEquals(candidateIdsJsonOf(listOf(2L, 3L)), items[1].candidateIdsJson)
+        assertNull(items[1].itemDate)
+        assertEquals(AppConfig.RESOLUTION_ASKING, items[2].resolution)
+        assertNull(items[2].candidateIdsJson)
+        assertNull(transactionDao.rows.first { it.id == 4L }.chatMessageId)
+        assertEquals(AppConfig.RESOLUTION_ASKING, items[3].resolution)
+        assertEquals(candidateIdsJsonOf(listOf(5L)), items[3].candidateIdsJson)
+    }
+
+    @Test
+    fun `a reply naming days without saying which places each item by its sms and Undo frees them`() = runTest {
+        transactionDao.rows.add(testRow(1, 8_600, "UBER", "2026-12-01"))
+        transactionDao.rows.add(testRow(2, 8_000, "UBER", "2026-12-02"))
+        val note = """{"date":"2026-12-05","items":[
+            {"amount":"86","description":"To Powai","direction":"debit"},
+            {"amount":"80","description":"From Powai","direction":"debit"}]}"""
+        val days = """"dates":["2026-12-01","2026-12-02"]"""
+        val client = clientOf(
+            ok(note),
+            reply("""{"action":"MOVE_ANY","index":0,$days}""", """{"action":"MOVE_ANY","index":1,$days}"""),
+        )
+        val viewModel = buildViewModel(client)
+        logThenReply(viewModel, "86 and 80 to and from powai", "1st and 2nd dec")
+
+        val items = chatDao.items.value
+        assertTrue(items.all { it.resolution == AppConfig.RESOLUTION_MATCHED })
+        assertEquals(1L, items[0].transactionId)
+        assertEquals("2026-12-01", items[0].itemDate)
+        assertEquals(2L, items[1].transactionId)
+        assertEquals("2026-12-02", items[1].itemDate)
+        assertTrue(replyLineOf(viewModel).canUndo)
+
+        viewModel.onUndoReply(editMessage().id)
+
+        assertTrue(chatDao.items.value.all { it.resolution == AppConfig.RESOLUTION_ASKING && it.itemDate == null })
+        assertTrue(transactionDao.rows.all { it.chatMessageId == null })
+    }
+
+    @Test
+    fun `removing a cash item deletes its row and Undo brings it back`() = runTest {
+        val client = clientOf(ok(twoCashNote), reply("""{"action":"REMOVE","index":0}"""))
+        val viewModel = buildViewModel(client)
+        viewModel.send("86 and 80 to and from powai")
+        val originalTime = transactionDao.rows[0].occurredAt
+        viewModel.startReply(1)
+
+        viewModel.send("remove the 86")
+
+        assertEquals(1, transactionDao.rows.size)
+        assertEquals(AppConfig.RESOLUTION_SKIPPED, chatDao.items.value[0].resolution)
+
+        viewModel.onUndoReply(editMessage().id)
+
+        assertEquals(2, transactionDao.rows.size)
+        val back = transactionDao.rows.first { it.amountPaise == 8_600L }
+        assertEquals(originalTime, back.occurredAt)
+        val item = chatDao.items.value[0]
+        assertEquals(AppConfig.RESOLUTION_CASH, item.resolution)
+        assertEquals(back.id, item.transactionId)
+        assertTrue(replyLineOf(viewModel).isUndone)
+    }
+
+    @Test
+    fun `adding an item makes a cash row at the next position and Undo removes both`() = runTest {
+        val add = """{"action":"ADD","item":{"amount":"40","description":"Chai","direction":"debit","method_hint":"cash"}}"""
+        val viewModel = buildViewModel(clientOf(ok(twoCashNote), reply(add)))
+
+        logThenReply(viewModel, "86 and 80 to and from powai", "also 40 for chai")
+
+        assertEquals(3, chatDao.items.value.size)
+        val added = chatDao.items.value.last()
+        assertEquals(2, added.position)
+        assertEquals(AppConfig.RESOLUTION_CASH, added.resolution)
+        assertEquals(3, transactionDao.rows.size)
+
+        viewModel.onUndoReply(editMessage().id)
+
+        assertEquals(2, chatDao.items.value.size)
+        assertEquals(2, transactionDao.rows.size)
+    }
+
+    @Test
+    fun `changing the amount of a cash item updates its row and Undo puts it back`() = runTest {
+        val change = """{"action":"SET_AMOUNT","index":0,"amount":"90"}"""
+        val viewModel = buildViewModel(clientOf(ok(twoCashNote), reply(change)))
+
+        logThenReply(viewModel, "86 and 80 to and from powai", "the 86 was 90")
+
+        assertEquals(9_000L, transactionDao.rows[0].amountPaise)
+        assertEquals(9_000L, chatDao.items.value[0].amountPaise)
+
+        viewModel.onUndoReply(editMessage().id)
+
+        assertEquals(8_600L, transactionDao.rows[0].amountPaise)
+        assertEquals(8_600L, chatDao.items.value[0].amountPaise)
+    }
+
+    @Test
+    fun `a question from the model changes nothing and shows with no Undo`() = runTest {
+        val viewModel = buildViewModel(clientOf(ok(twoCashNote), reply(ask = "Which day do you mean?")))
+        viewModel.send("86 and 80 to and from powai")
+        val rowsBefore = transactionDao.rows.toList()
+        val itemsBefore = chatDao.items.value
+        viewModel.startReply(1)
+
+        viewModel.send("this is tuesday and the other one was")
+
+        assertEquals(rowsBefore, transactionDao.rows.toList())
+        assertEquals(itemsBefore, chatDao.items.value)
+        val line = replyLineOf(viewModel)
+        assertTrue(line.isQuestion)
+        assertFalse(line.canUndo)
+        assertEquals("Which day do you mean?", line.text)
+    }
+
+    @Test
+    fun `an answer with a bad index changes nothing and says so`() = runTest {
+        val bad = reply("""{"action":"MOVE","index":9,"date":"2026-12-02"}""")
+        val viewModel = buildViewModel(clientOf(ok(twoCashNote), bad))
+        viewModel.send("86 and 80 to and from powai")
+        val rowsBefore = transactionDao.rows.toList()
+        viewModel.startReply(1)
+
+        viewModel.send("this is tuesday actually")
+
+        assertEquals(rowsBefore, transactionDao.rows.toList())
+        assertEquals(REPLY_UNREADABLE_LINE, replyLineOf(viewModel).text)
+    }
+
+    @Test
+    fun `a model failure keeps the reply, shows Retry, and Retry applies it`() = runTest {
+        val move = reply("""{"action":"MOVE","index":0,"date":"2026-12-02"}""")
+        val client = clientOf(ok(twoCashNote), AppResult.Failure(AppConfig.LLM_REASON_RATE_LIMITED), move)
+        val viewModel = buildViewModel(client)
+        viewModel.send("86 and 80 to and from powai")
+        viewModel.startReply(1)
+        var isCleared = false
+
+        viewModel.onSend("this is tuesday actually") { isCleared = true }
+
+        assertTrue(isCleared)
+        assertNull(editMessage().parseJson)
+        val failed = linesOf(viewModel).filterIsInstance<ChatLine.Card>().last().card.failure
+        assertTrue(failed!!.startsWith(describeLlmFailure(AppConfig.LLM_REASON_RATE_LIMITED)))
+
+        viewModel.onRetry(editMessage().id)
+
+        val retried = transactionDao.rows.first { it.amountPaise == 8_600L }
+        assertEquals(epochOf("2026-12-02") + 12 * 3_600_000L, retried.occurredAt)
+        assertTrue(replyLineOf(viewModel).canUndo)
+    }
+
+    @Test
+    fun `without a key a reply is refused but a date reply still moves the note`() = runTest {
+        chatDao.insertMessage(
+            ChatMessageEntity(
+                role = AppConfig.CHAT_ROLE_USER, mode = AppConfig.CHAT_MODE_LOG, text = "86 powai", createdAt = NOW,
+                parseJson = "{}", noteDate = "2026-12-03",
+            )
+        )
+        chatDao.insertItems(
+            listOf(
+                ChatItemEntity(
+                    messageId = 1, position = 0, resolution = AppConfig.RESOLUTION_ASKING, amountPaise = 8_600,
+                    direction = AppConfig.DIRECTION_DEBIT, description = "Powai",
+                )
+            )
+        )
+        val client = clientOf(ok("{}"))
+        val viewModel = buildViewModel(client, hasApiKey = false)
+        viewModel.startReply(1)
+
+        assertFalse(viewModel.send("80 was cash"))
+        assertEquals(REFUSAL_EDIT_NEEDS_KEY, viewModel.hint.value)
+        assertEquals(1, chatDao.messages.value.size)
+
+        assertTrue(viewModel.send("1st dec"))
+        assertEquals("2026-12-01", chatDao.messages.value[0].noteDate)
+        assertEquals(0, client.sentJsonTexts.size)
+    }
+
+    @Test
+    fun `undo twice changes nothing the second time`() = runTest {
+        val change = """{"action":"SET_AMOUNT","index":0,"amount":"90"}"""
+        val viewModel = buildViewModel(clientOf(ok(twoCashNote), reply(change)))
+        logThenReply(viewModel, "86 and 80 to and from powai", "the 86 was 90")
+        val editId = editMessage().id
+        viewModel.onUndoReply(editId)
+        transactionDao.rows[0] = transactionDao.rows[0].copy(amountPaise = 7_777)
+
+        viewModel.onUndoReply(editId)
+
+        assertEquals(7_777L, transactionDao.rows[0].amountPaise)
+    }
+
+    @Test
+    fun `an older reply cannot be undone once a newer one exists`() = runTest {
+        val first = reply("""{"action":"SET_AMOUNT","index":0,"amount":"90"}""")
+        val second = reply("""{"action":"SET_AMOUNT","index":1,"amount":"70"}""")
+        val viewModel = buildViewModel(clientOf(ok(twoCashNote), first, second))
+        logThenReply(viewModel, "86 and 80 to and from powai", "the 86 was 90")
+        viewModel.startReply(1)
+        viewModel.send("and the 80 was 70")
+        val olderId = chatDao.messages.value.first { it.mode == AppConfig.CHAT_MODE_EDIT }.id
+        val lines = linesOf(viewModel).filterIsInstance<ChatLine.ReplyResult>()
+        assertEquals(listOf(false, true), lines.map { it.canUndo })
+
+        viewModel.onUndoReply(olderId)
+
+        assertEquals(9_000L, transactionDao.rows[0].amountPaise)
+        assertEquals(7_000L, transactionDao.rows[1].amountPaise)
+    }
+
+    @Test
+    fun `a reply being read leaves the input free`() = runTest {
+        var workingDuringRead: Boolean? = null
+        lateinit var viewModel: ChatViewModel
+        val inner = clientOf(ok(twoCashNote), reply("""{"action":"REMOVE","index":1}"""))
+        val probe = object : LlmClient by inner {
+            override suspend fun generateJson(systemInstruction: String, userText: String, responseSchema: String): AppResult<String> {
+                if (userText.contains("REPLY:")) workingDuringRead = viewModel.isWorking.value
+                return inner.generateJson(systemInstruction, userText, responseSchema)
+            }
+        }
+        viewModel = buildViewModel(probe)
+
+        logThenReply(viewModel, "86 and 80 to and from powai", "remove the 80")
+
+        assertEquals(false, workingDuringRead)
+        assertFalse(viewModel.isWorking.value)
     }
 }

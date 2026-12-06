@@ -1,6 +1,7 @@
 package com.aryan.expensetracker.feature.chat
 
 import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -61,5 +62,24 @@ class NoteDatesTest {
         val sentAt = epochOf("2026-12-05") + 3_600_000L
         val expected = epochOf("2026-12-01") + 12 * 3_600_000L
         assertEquals(expected, entryMillisFor(firstOfDecember, sentAt, TEST_ZONE))
+    }
+
+    @Test
+    fun namedTimeWinsAndNoTimeKeepsTheNoteRule() {
+        val day = LocalDate.of(2026, 12, 2)
+        val sentAt = epochOf("2026-12-05") + 3_600_000L
+        assertEquals(epochOf("2026-12-02"), entryMillisAt(day, LocalTime.MIDNIGHT, sentAt, TEST_ZONE))
+        assertEquals(entryMillisFor(day, sentAt, TEST_ZONE), entryMillisAt(day, null, sentAt, TEST_ZONE))
+    }
+
+    @Test
+    fun todayLineNamesTheWeekdayThenTheDate() {
+        assertEquals("Today is Monday, 2026-12-07.", todayLine(LocalDate.of(2026, 12, 7)))
+        assertEquals("Today is Saturday, 2026-12-05.", todayLine(today))
+    }
+
+    @Test
+    fun aBareWeekdayIsNotADateOnlyText() {
+        for (text in listOf("tuesday", "tues", "sat")) assertNull(text, parseDateOnly(text, today))
     }
 }

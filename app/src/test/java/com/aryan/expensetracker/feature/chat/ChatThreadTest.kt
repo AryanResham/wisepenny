@@ -51,7 +51,8 @@ class ChatThreadTest {
         items: List<ChatItemEntity> = emptyList(),
         sessionLines: Map<Long, List<ChatMessage>> = emptyMap(),
         session: NoteSession = NoteSession(),
-    ) = buildThread(ThreadInput(messages, items, emptyMap(), sessionLines, session, clock))
+        replies: ReplyState = ReplyState(),
+    ) = buildThread(ThreadInput(messages, items, emptyMap(), sessionLines, session, replies, clock))
 
     @Test
     fun `messages on two days get two separators and today reads Today`() {
@@ -68,7 +69,7 @@ class ChatThreadTest {
         assertTrue(card[2] is ChatLine.Card)
 
         val reading = thread(listOf(note), listOf(item(1)), session = NoteSession(workingMessageId = 1))
-        assertTrue(reading[2] is ChatLine.Reading)
+        assertEquals(READING_NOTE_LINE, (reading[2] as ChatLine.Reading).text)
 
         val unread = user(1, AppConfig.CHAT_MODE_LOG, "120 chai", parsed = false)
         val withReason = thread(listOf(unread), session = NoteSession(failures = mapOf(1L to "Gemini is busy.")))
@@ -137,5 +138,55 @@ class ChatThreadTest {
         val asking = item(2, candidates = "[12,15]")
         assertEquals(listOf(5L, 12L, 15L), linkedTransactionIds(listOf(matched, asking)))
         assertNull(thread(emptyList()).firstOrNull())
+    }
+
+    private fun record(isQuestion: Boolean = false, isUndone: Boolean = false): String =
+        """{"line":"Moved ₹86.","isQuestion":$isQuestion,"isUndone":$isUndone}"""
+
+    private fun edit(id: Long, replyTo: Long = 1, parseJson: String? = record()) =
+        user(id, AppConfig.CHAT_MODE_EDIT, "this was tuesday").copy(replyToId = replyTo, parseJson = parseJson)
+
+    @Test
+    fun `a reply shows its quote, its result line and Undo only while it is the newest`() {
+        val note = user(1, AppConfig.CHAT_MODE_LOG, "86 powai")
+        val first = edit(2)
+        val second = edit(3)
+        val lines = thread(listOf(note, first, second), listOf(item(1)))
+        val results = lines.filterIsInstance<ChatLine.ReplyResult>()
+        assertEquals(listOf(false, true), results.map { it.canUndo })
+        assertEquals("Moved ₹86.", results[0].text)
+        val bubble = lines.filterIsInstance<ChatLine.UserNote>().single { it.messageId == 2L }
+        assertEquals("86 powai", bubble.quote)
+        assertFalse(bubble.canReply)
+    }
+
+    @Test
+    fun `a question or an undone reply offers no Undo, and an undone note blocks it`() {
+        val note = user(1, AppConfig.CHAT_MODE_LOG, "86 powai")
+        val question = thread(listOf(note, edit(2, parseJson = record(isQuestion = true))), listOf(item(1)))
+        assertFalse(question.filterIsInstance<ChatLine.ReplyResult>().single().canUndo)
+        val undone = thread(listOf(note, edit(2, parseJson = record(isUndone = true))), listOf(item(1)))
+        assertTrue(undone.filterIsInstance<ChatLine.ReplyResult>().single().isUndone)
+        val noteUndone = thread(listOf(note, edit(2)), listOf(item(1, isUndone = true)))
+        assertFalse(noteUndone.filterIsInstance<ChatLine.ReplyResult>().single().canUndo)
+    }
+
+    @Test
+    fun `a reply that is reading or failed shows its own line`() {
+        val note = user(1, AppConfig.CHAT_MODE_LOG, "86 powai")
+        val unread = edit(2, parseJson = null)
+        val reading = thread(listOf(note, unread), listOf(item(1)), replies = ReplyState(readingIds = setOf(2L)))
+        assertEquals(READING_REPLY_LINE, reading.filterIsInstance<ChatLine.Reading>().single().text)
+        val failed = thread(listOf(note, unread), listOf(item(1)), replies = ReplyState(failures = mapOf(2L to "Busy.")))
+        assertEquals("Busy.", failed.filterIsInstance<ChatLine.Card>().last().card.failure)
+    }
+
+    @Test
+    fun `highlighted ids reach the card lines and a quote reads on one line`() {
+        val note = user(1, AppConfig.CHAT_MODE_LOG, "86 powai")
+        val lines = thread(listOf(note), listOf(item(1)), replies = ReplyState(highlightedItemIds = setOf(10L)))
+        val card = lines.filterIsInstance<ChatLine.Card>().single().card
+        assertTrue(card.items.single().isHighlighted)
+        assertEquals("86 80 To and from powai", oneLineQuoteOf("86\n80\n\nTo and from powai\n"))
     }
 }

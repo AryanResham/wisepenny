@@ -2,6 +2,7 @@ package com.aryan.expensetracker.feature.chat
 
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.ChatItemEntity
+import com.aryan.expensetracker.core.db.entity.ChatMessageEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -97,19 +98,21 @@ fun newNoteRow(item: ChatItemEntity, resolution: String, context: NoteRowContext
     )
 }
 
-// what a match writes onto the sms row: the note's words and tag, the user's share, and the claim
+// what a match writes onto the sms row: the note's words and tag, the user's share (capped at the sms amount), and the claim
 fun applyMatch(row: TransactionEntity, item: ChatItemEntity): TransactionEntity =
     row.copy(
         description = item.description,
         tag = item.tag ?: row.tag,
-        yourSharePaise = item.yourSharePaise ?: row.yourSharePaise,
+        yourSharePaise = item.yourSharePaise?.coerceAtMost(row.amountPaise) ?: row.yourSharePaise,
         chatMessageId = item.messageId,
     )
 
-// the item after a match, remembering what it overwrote so Undo works after a restart
+// the item after a match: the sms amount and a share capped to it, remembering what it overwrote so Undo works after a restart
 fun matchedItem(item: ChatItemEntity, row: TransactionEntity): ChatItemEntity =
     item.copy(
         resolution = AppConfig.RESOLUTION_MATCHED,
+        amountPaise = row.amountPaise,
+        yourSharePaise = item.yourSharePaise?.coerceAtMost(row.amountPaise),
         transactionId = row.id,
         candidateIdsJson = null,
         previousTag = row.tag,
@@ -140,3 +143,9 @@ fun readCandidateIds(json: String?): List<Long> {
 
 fun typeForDirection(direction: String): String =
     if (direction == AppConfig.DIRECTION_CREDIT) AppConfig.TYPE_RECEIVED else AppConfig.TYPE_SPENT
+
+// a note with items always has a date; without one there is nothing to date a new row by
+internal fun noteRefOf(message: ChatMessageEntity): NoteRef? {
+    val noteDate = message.noteDate ?: return null
+    return NoteRef(message.id, LocalDate.parse(noteDate), message.createdAt)
+}

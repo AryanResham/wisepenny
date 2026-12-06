@@ -11,6 +11,8 @@ import com.aryan.expensetracker.core.result.AppResult
 import com.aryan.expensetracker.feature.transactions.TransactionDao
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,10 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TAG = "ChatViewModel"
-private const val MOVED_LINE = "Moved those to %s and matched them again with that day's SMS."
-private const val NOTHING_TO_MOVE_LINE = "There is nothing in that note to move."
-private const val UNDONE_LINE = "That note was undone. Restore it first, then move it."
-private const val SAVE_FAILED_LINE = "Could not save that. Nothing was changed."
 private const val SAVED_NOTE_SUFFIX = " Your note is saved."
 
 data class ReplyTarget(val messageId: Long, val quote: String)
@@ -39,6 +37,7 @@ data class ChatDeps(
     val quickLogger: QuickLogger,
     val chatDao: ChatDao,
     val transactionDao: TransactionDao,
+    val replyEditor: ReplyEditor,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,6 +48,7 @@ class ChatViewModel(
 ) : ViewModel() {
     private val chatDao = deps.chatDao
     private val askSession = deps.askSession
+    private val replyEditor = deps.replyEditor
 
     private val messages: StateFlow<List<ChatMessageEntity>> =
         chatDao.observeRecentMessages(AppConfig.CHAT_LOAD_LIMIT)
@@ -71,10 +71,13 @@ class ChatViewModel(
 
     private val sessionState = MutableStateFlow(NoteSession())
 
+    private val sessions: Flow<Pair<NoteSession, ReplyState>> =
+        combine(sessionState, replyEditor.state) { notes, replies -> notes to replies }
+
     val thread: StateFlow<List<ChatLine>> = combine(
-        messages, items, rowsById, askSession.sessionLines, sessionState,
+        messages, items, rowsById, askSession.sessionLines, sessions,
     ) { loadedMessages, loadedItems, rows, lines, session ->
-        buildThread(ThreadInput(loadedMessages, loadedItems, rows, lines, session, clock))
+        buildThread(ThreadInput(loadedMessages, loadedItems, rows, lines, session.first, session.second, clock))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val isWorkingState = MutableStateFlow(false)
@@ -89,19 +92,19 @@ class ChatViewModel(
     // onSaved runs once the message is stored, so the screen clears the box only then; a failure keeps the draft
     fun onSend(text: String, onSaved: () -> Unit) {
         val route = takeRoute(text) ?: return
-        viewModelScope.launch { if (runRoute(text.trim(), route)) onSaved() }
+        viewModelScope.launch { runRoute(text.trim(), route, onSaved) }
     }
 
     // the same, run inline; tests call this so the whole turn finishes before they assert
     suspend fun send(text: String): Boolean {
         val route = takeRoute(text) ?: return false
-        return runRoute(text.trim(), route)
+        return runRoute(text.trim(), route) {}
     }
 
     fun startReply(messageId: Long) {
         val notes = thread.value.filterIsInstance<ChatLine.UserNote>()
         val note = notes.firstOrNull { it.messageId == messageId && it.canReply } ?: return
-        replyTargetState.value = ReplyTarget(messageId, quoteOf(note.text))
+        replyTargetState.value = ReplyTarget(messageId, oneLineQuoteOf(note.text))
     }
 
     fun cancelReply() {
@@ -113,8 +116,7 @@ class ChatViewModel(
     }
 
     fun onRetry(messageId: Long) {
-        if (isWorkingState.value) return
-        viewModelScope.launch { whileWorking { retryNote(messageId) } }
+        viewModelScope.launch { retryMessage(messageId) }
     }
 
     fun onChoice(itemId: Long, choice: AskChoice) {
@@ -125,6 +127,10 @@ class ChatViewModel(
 
     fun onUndo(messageId: Long) {
         viewModelScope.launch { guarded("undo") { deps.quickLogger.undo(messageId) } }
+    }
+
+    fun onUndoReply(editId: Long) {
+        viewModelScope.launch { replyEditor.undo(editId) }
     }
 
     fun onRestore(messageId: Long) {
@@ -149,19 +155,58 @@ class ChatViewModel(
         if (question.isEmpty() || isWorkingState.value) return null
         val route = routeMessage(question, replyTargetState.value != null, clock.today())
         if (!hasApiKey && (route.mode == ChatMode.LOG || route.mode == ChatMode.ASK)) return null
-        hintState.value = route.refusal
-        if (route.refusal != null) return null
+        hintState.value = route.refusal ?: editRefusalOf(route)
+        if (hintState.value != null) return null
         return route
     }
 
+    // a reply needs the model, and one note reads one reply at a time
+    private fun editRefusalOf(route: ChatRoute): String? {
+        if (route.mode != ChatMode.EDIT) return null
+        if (!hasApiKey) return REFUSAL_EDIT_NEEDS_KEY
+        val target = replyTargetState.value ?: return null
+        return if (replyEditor.isReadingFor(target.messageId)) REFUSAL_REPLY_BUSY else null
+    }
+
     // Step 3: run the chosen mode; the working flag keeps a second send out until it ends
-    private suspend fun runRoute(text: String, route: ChatRoute): Boolean = whileWorking {
-        if (route.mode == ChatMode.ASK) return@whileWorking runAsk(text)
-        if (route.mode == ChatMode.LOG) return@whileWorking runLog(text)
+    private suspend fun runRoute(text: String, route: ChatRoute, onSaved: () -> Unit): Boolean {
+        if (route.mode == ChatMode.EDIT) {
+            val target = replyTargetState.value ?: return false
+            return runEdit(text, target, onSaved)
+        }
+        val isSaved = whileWorking { runWorkingRoute(text, route) }
+        if (isSaved) onSaved()
+        return isSaved
+    }
+
+    private suspend fun runWorkingRoute(text: String, route: ChatRoute): Boolean {
+        if (route.mode == ChatMode.ASK) return runAsk(text)
+        if (route.mode == ChatMode.LOG) return runLog(text)
         val target = replyTargetState.value
         val day = route.redateDay
-        if (target == null || day == null) return@whileWorking false
-        runRedate(text, target, day)
+        if (target == null || day == null) return false
+        return runRedate(text, target, day)
+    }
+
+    // a reply is saved, the box clears, then the slow read runs without blocking the input
+    private suspend fun runEdit(text: String, target: ReplyTarget, onSaved: () -> Unit): Boolean {
+        val edit = userMessage(AppConfig.CHAT_MODE_EDIT, text).copy(replyToId = target.messageId)
+        val editId = saveMessage(edit) ?: return false
+        replyTargetState.value = null
+        onSaved()
+        replyEditor.read(editId)
+        scheduleHighlightClear()
+        return true
+    }
+
+    // the entries a reply just changed flash, then the flag clears so a later redraw does not repeat it
+    private fun scheduleHighlightClear() {
+        val changedIds = replyEditor.state.value.highlightedItemIds
+        if (changedIds.isEmpty()) return
+        viewModelScope.launch {
+            delay(AppConfig.REPLY_HIGHLIGHT_MILLIS)
+            replyEditor.clearHighlight(changedIds)
+        }
     }
 
     private suspend fun runAsk(text: String): Boolean {
@@ -200,7 +245,7 @@ class ChatViewModel(
             deps.quickLogger.logNote(messageId, note)
         } catch (error: Exception) {
             Log.e(TAG, "note $messageId not stored: ${error.javaClass.simpleName}")
-            recordFailure(messageId, SAVE_FAILED_LINE)
+            recordFailure(messageId, NOTE_SAVE_FAILED_LINE)
         }
     }
 
@@ -209,15 +254,21 @@ class ChatViewModel(
     }
 
     // logNote's own guard makes a double Retry harmless; this one stops a second model call
-    private suspend fun retryNote(messageId: Long) {
+    private suspend fun retryMessage(messageId: Long) {
         val message = try {
             chatDao.messageById(messageId)
         } catch (error: Exception) {
             Log.e(TAG, "retry lookup failed: ${error.javaClass.simpleName}")
             null
         }
-        if (message == null || message.mode != AppConfig.CHAT_MODE_LOG || message.parseJson != null) return
-        readNote(message)
+        if (message == null || message.parseJson != null) return
+        if (message.mode == AppConfig.CHAT_MODE_EDIT) {
+            replyEditor.read(messageId)
+            scheduleHighlightClear()
+            return
+        }
+        if (message.mode != AppConfig.CHAT_MODE_LOG || isWorkingState.value) return
+        whileWorking { readNote(message) }
     }
 
     // the date move: no model call, so it works without a key and offline
@@ -229,16 +280,10 @@ class ChatViewModel(
             redateLine(deps.quickLogger.redate(target.messageId, day), day)
         } catch (error: Exception) {
             Log.e(TAG, "redate failed: ${error.javaClass.simpleName}")
-            SAVE_FAILED_LINE
+            NOTE_SAVE_FAILED_LINE
         }
         saveMessage(botMessage(messageId, reply))
         return true
-    }
-
-    private fun redateLine(result: RedateResult, day: LocalDate): String = when (result) {
-        RedateResult.MOVED -> MOVED_LINE.format(formatNoteDay(day))
-        RedateResult.NOTHING_TO_MOVE -> NOTHING_TO_MOVE_LINE
-        RedateResult.UNDONE -> UNDONE_LINE
     }
 
     // null when the save failed; the hint then says so and the draft stays in the box
@@ -246,7 +291,7 @@ class ChatViewModel(
         chatDao.insertMessage(message)
     } catch (error: Exception) {
         Log.e(TAG, "message save failed: ${error.javaClass.simpleName}")
-        hintState.value = SAVE_FAILED_LINE
+        hintState.value = NOTE_SAVE_FAILED_LINE
         null
     }
 

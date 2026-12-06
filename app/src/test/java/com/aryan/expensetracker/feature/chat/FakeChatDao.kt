@@ -1,5 +1,6 @@
 package com.aryan.expensetracker.feature.chat
 
+import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.ChatItemEntity
 import com.aryan.expensetracker.core.db.entity.ChatMessageEntity
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,19 @@ class FakeChatDao : ChatDao {
         val stored = items.map { it.copy(id = nextItemId++) }
         this.items.value = this.items.value + stored
     }
+
+    override suspend fun insertItem(item: ChatItemEntity): Long {
+        val id = nextItemId++
+        items.value = items.value + item.copy(id = id)
+        return id
+    }
+
+    override suspend fun deleteItem(item: ChatItemEntity) {
+        items.value = items.value.filter { it.id != item.id }
+    }
+
+    override suspend fun repliesTo(targetId: Long): List<ChatMessageEntity> =
+        messages.value.filter { it.replyToId == targetId && it.role == AppConfig.CHAT_ROLE_USER }.sortedBy { it.id }
 
     override suspend fun updateItem(item: ChatItemEntity) {
         items.value = items.value.map { if (it.id == item.id) item else it }

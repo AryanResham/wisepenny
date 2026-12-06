@@ -1,5 +1,7 @@
 package com.aryan.expensetracker.feature.chat
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -125,8 +128,15 @@ private fun ItemRow(line: NoteItemLine, onOpen: (Long) -> Unit) {
     val openId = line.openTransactionId
     val rowClick = if (openId != null) Modifier.clickable { onOpen(openId) } else Modifier
     val strike = if (line.status == ItemStatus.SKIPPED) TextDecoration.LineThrough else null
+    // an entry a reply just changed fades its fill in and out; the flag clears itself after a moment
+    val flashFill = LocalExtraColors.current.askFill
+    val fill by animateColorAsState(
+        targetValue = if (line.isHighlighted) flashFill else flashFill.copy(alpha = 0f),
+        animationSpec = tween(AppConfig.REPLY_HIGHLIGHT_FADE_MILLIS),
+        label = "itemHighlight",
+    )
     Row(
-        modifier = Modifier.fillMaxWidth().then(rowClick).padding(horizontal = 14.dp, vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().background(fill).then(rowClick).padding(horizontal = 14.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

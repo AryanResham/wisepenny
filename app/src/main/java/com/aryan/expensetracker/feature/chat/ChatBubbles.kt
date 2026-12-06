@@ -1,14 +1,20 @@
 package com.aryan.expensetracker.feature.chat
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -18,11 +24,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,42 +64,43 @@ fun DaySeparatorPill(label: String) {
     }
 }
 
-// the user's own words on the green bubble; a long-press on a logged note starts a dated reply
-@OptIn(ExperimentalFoundationApi::class)
+// the user's own words on the green bubble; swiping a logged note right starts a reply
 @Composable
 fun UserNoteBubble(line: ChatLine.UserNote, onReply: (Long) -> Unit) {
-    val replyModifier = if (line.canReply) {
-        Modifier.combinedClickable(
-            onClick = {},
-            onLongClick = { onReply(line.messageId) },
-            onLongClickLabel = "Reply with a date",
-        )
-    } else {
-        Modifier
-    }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        Column(
+        val bubbleMaxWidth = maxWidth * AppConfig.BUBBLE_MAX_WIDTH_FRACTION
+        Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .widthIn(max = maxWidth * AppConfig.BUBBLE_MAX_WIDTH_FRACTION)
-                .clip(USER_BUBBLE_SHAPE)
-                .background(MaterialTheme.colorScheme.primary)
-                .then(replyModifier)
-                .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .semantics {
+                    if (line.canReply) {
+                        customActions = listOf(CustomAccessibilityAction("Reply") { onReply(line.messageId); true })
+                    }
+                },
         ) {
-            if (line.quote != null) QuoteBlock(line.quote)
-            Text(
-                text = line.text,
-                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
-            Text(
-                text = line.timeLabel,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.align(Alignment.End),
-            )
+            SwipeToReply(isEnabled = line.canReply, onReply = { onReply(line.messageId) }) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = bubbleMaxWidth)
+                        .clip(USER_BUBBLE_SHAPE)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (line.quote != null) QuoteBlock(line.quote)
+                    Text(
+                        text = line.text,
+                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Text(
+                        text = line.timeLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.align(Alignment.End),
+                    )
+                }
+            }
         }
     }
 }
@@ -141,6 +155,60 @@ fun BotNoteBubble(text: String) {
     }
 }
 
+// what a reply did, in the bot bubble shape; a question or refusal has no check mark and no Undo
+@Composable
+fun ReplyResultBubble(line: ChatLine.ReplyResult, onUndo: (Long) -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .widthIn(max = maxWidth * AppConfig.BUBBLE_MAX_WIDTH_FRACTION)
+                .clip(BOT_BUBBLE_SHAPE)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BOT_BUBBLE_SHAPE)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (!line.isQuestion) {
+                Icon(
+                    imageVector = LineIcons.Check,
+                    contentDescription = null,
+                    tint = LocalExtraColors.current.accentStrong,
+                    modifier = Modifier.padding(top = 1.dp).size(18.dp),
+                )
+            }
+            Column {
+                val fade = if (line.isUndone) AppConfig.UNDONE_CONTENT_ALPHA else 1f
+                Text(
+                    text = line.text,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                    modifier = Modifier.alpha(fade),
+                )
+                if (line.isUndone) {
+                    Text(
+                        text = "Undone.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (line.canUndo) ReplyUndoButton { onUndo(line.editId) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplyUndoButton(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(LineIcons.Undo, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+        Text(text = "Undo", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
 // an answer to a question sits on the background, no bubble, as task 08 had it
 @Composable
 fun AnswerText(text: String) {
@@ -160,5 +228,24 @@ fun QuietLine(text: String, isError: Boolean) {
         fontStyle = if (isError) FontStyle.Normal else FontStyle.Italic,
         color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 4.dp),
+    )
+}
+
+// the quiet reading line breathes while the model works, so a 30 second wait does not look frozen
+@Composable
+fun PulsingLine(text: String) {
+    val transition = rememberInfiniteTransition(label = "reading")
+    val pulse by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = AppConfig.READING_PULSE_MIN_ALPHA,
+        animationSpec = infiniteRepeatable(tween(AppConfig.READING_PULSE_MILLIS), RepeatMode.Reverse),
+        label = "readingAlpha",
+    )
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        fontStyle = FontStyle.Italic,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(vertical = 4.dp).graphicsLayer { alpha = pulse },
     )
 }

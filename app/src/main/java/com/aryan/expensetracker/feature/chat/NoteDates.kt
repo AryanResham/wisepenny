@@ -4,6 +4,7 @@ import com.aryan.expensetracker.core.config.AppConfig
 import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.Month
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -22,6 +23,17 @@ data class ChatClock(val zone: ZoneId, val now: () -> Long) {
 // [fromMillis, untilMillis): the item's day plus or minus MATCH_WINDOW_DAYS, whole days in the phone's zone
 data class MatchWindow(val fromMillis: Long, val untilMillis: Long)
 
+// the one weekday rule every chat prompt that reads dates carries, word for word
+const val WEEKDAY_RULE: String =
+    "A weekday name (e.g. 'Tuesday', 'tues') means the most recent PAST occurrence of that day, never a future one; " +
+        "if today is that weekday, it means today. Only ask which day when no weekday or date can be read."
+
+// "Today is Monday, 2026-12-07."; English day names whatever the phone's language, so the model reads them
+fun todayLine(today: LocalDate): String {
+    val weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+    return "Today is $weekday, $today."
+}
+
 private val MONTH_NAMES: List<String> =
     Month.entries.map { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH).lowercase() }
 private val DATE_SEPARATORS: CharArray = charArrayOf(' ', '/', '-', '.', ',', '\n')
@@ -31,10 +43,22 @@ fun matchWindowFor(day: LocalDate, zone: ZoneId): MatchWindow = MatchWindow(
     day.plusDays(AppConfig.MATCH_WINDOW_DAYS + 1).atStartOfDay(zone).toInstant().toEpochMilli(),
 )
 
+// [first day start, day after the last): every candidate day of a range and nothing either side
+fun spanWindowOf(days: List<LocalDate>, zone: ZoneId): MatchWindow = MatchWindow(
+    days.min().atStartOfDay(zone).toInstant().toEpochMilli(),
+    days.max().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+)
+
 // the note's own day keeps the moment it was sent; any other day sits at midday
 fun entryMillisFor(day: LocalDate, sentAt: Long, zone: ZoneId): Long {
     if (Instant.ofEpochMilli(sentAt).atZone(zone).toLocalDate() == day) return sentAt
     return day.atTime(AppConfig.NOTE_ENTRY_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
+}
+
+// a time the user named wins; without one, the note's own rule (sent moment or midday) applies
+fun entryMillisAt(day: LocalDate, time: LocalTime?, sentAt: Long, zone: ZoneId): Long {
+    if (time == null) return entryMillisFor(day, sentAt, zone)
+    return day.atTime(time).atZone(zone).toInstant().toEpochMilli()
 }
 
 // "1st dec", "2md dec", "dec 1", "1/12", "1/12/26", "today", "yesterday"; null when any other word is present

@@ -25,6 +25,8 @@ import com.aryan.expensetracker.feature.chat.ChatDao
 import com.aryan.expensetracker.feature.chat.NoteParser
 import com.aryan.expensetracker.feature.chat.NoteWriter
 import com.aryan.expensetracker.feature.chat.QuickLogger
+import com.aryan.expensetracker.feature.chat.ReplyApplier
+import com.aryan.expensetracker.feature.chat.ReplyParser
 import com.aryan.expensetracker.feature.recurring.RecurringChargeDao
 import com.aryan.expensetracker.feature.tags.TagSummaryDao
 import com.aryan.expensetracker.feature.transactions.CaptureMark
@@ -158,6 +160,8 @@ class AppContainer(context: Context) {
     val noteParser: NoteParser = NoteParser(llmClient)
     val noteWriter: NoteWriter = NoteWriter(transactionDao)
     val quickLogger: QuickLogger = QuickLogger(chatDao, noteWriter, databaseWriter, json)
+    val replyParser: ReplyParser = ReplyParser(llmClient)
+    val replyApplier: ReplyApplier = ReplyApplier(chatDao, noteWriter, databaseWriter, json)
 
     // chat: the agent drives the tool loop, AgentTools runs the queries and the confirmed write
     val agentTools: AgentTools = AgentTools(transactionDao, payeeRuleDao, json)

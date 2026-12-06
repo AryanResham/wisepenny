@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -42,7 +41,6 @@ private const val EMPTY_PROMPT =
     "Drop a note like \"120 chai, 80 auto\". It gets matched to your bank SMS.\n" +
         "Ask a question and end it with ?"
 private const val EMPTY_FOOTNOTE = "Notes are saved on this phone."
-private const val READING_LINE = "Reading your note..."
 
 // the quick log: notes become matched entries, questions go to the tool loop, history is kept
 @Composable
@@ -80,7 +78,11 @@ fun ChatScreen(onOpenTransaction: (Long) -> Unit, menuItems: List<ChatMenuItem>)
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
         ChatHeader(menuItems)
         Box(modifier = Modifier.weight(1f)) {
-            if (thread.isEmpty()) EmptyState(viewModel.hasApiKey) else ThreadList(thread, viewModel, cardActions)
+            if (thread.isEmpty()) {
+                EmptyState(viewModel.hasApiKey)
+            } else {
+                ThreadList(thread, viewModel, cardActions, isReplying = replyTarget != null)
+            }
         }
         ChatInputBar(inputState, inputActions)
     }
@@ -93,8 +95,10 @@ private fun rememberChatViewModel(): ChatViewModel {
         factory = viewModelFactory {
             initializer {
                 val askSession = AskSession(container.geminiAgent, container.agentTools, container.chatDao)
+                val replyEditor = ReplyEditor(container.replyParser, container.replyApplier, container.chatDao)
                 val deps = ChatDeps(
-                    askSession, container.noteParser, container.quickLogger, container.chatDao, container.transactionDao,
+                    askSession, container.noteParser, container.quickLogger, container.chatDao,
+                    container.transactionDao, replyEditor,
                 )
                 ChatViewModel(deps, container.hasGeminiKey)
             }
@@ -102,28 +106,17 @@ private fun rememberChatViewModel(): ChatViewModel {
     )
 }
 
+// one 56dp row: a small sparkle, the title, the three-dots menu; the empty state carries the how-to text
 @Composable
 private fun ChatHeader(menuItems: List<ChatMenuItem>) {
     Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(LineIcons.Sparkle, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = "Quick log", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "Drop notes. They get matched to your SMS.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Icon(LineIcons.Sparkle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Text(text = "Quick log", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             ChatMenu(menuItems)
         }
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -131,12 +124,23 @@ private fun ChatHeader(menuItems: List<ChatMenuItem>) {
 }
 
 @Composable
-private fun ThreadList(thread: List<ChatLine>, viewModel: ChatViewModel, cardActions: NoteCardActions) {
+private fun ThreadList(
+    thread: List<ChatLine>,
+    viewModel: ChatViewModel,
+    cardActions: NoteCardActions,
+    isReplying: Boolean,
+) {
     val listState = rememberLazyListState()
 
     // a new line should be the one you can see, so the list follows the end of the conversation
     LaunchedEffect(thread.size) {
         if (thread.isNotEmpty()) listState.animateScrollToItem(thread.size - 1)
+    }
+
+    // the quote chip pushes the list up; a reader at the bottom keeps the last card in view
+    LaunchedEffect(isReplying) {
+        val isLastVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == thread.size - 1 }
+        if (isReplying && thread.isNotEmpty() && isLastVisible) listState.animateScrollToItem(thread.size - 1)
     }
 
     LazyColumn(
@@ -159,7 +163,8 @@ private fun ThreadLine(line: ChatLine, viewModel: ChatViewModel, cardActions: No
         is ChatLine.UserNote -> UserNoteBubble(line, viewModel::startReply)
         is ChatLine.BotNote -> BotNoteBubble(line.text)
         is ChatLine.Answer -> AnswerText(line.text)
-        is ChatLine.Reading -> QuietLine(READING_LINE, isError = false)
+        is ChatLine.Reading -> PulsingLine(line.text)
+        is ChatLine.ReplyResult -> ReplyResultBubble(line, viewModel::onUndoReply)
         is ChatLine.Card -> NoteCardView(line.card, cardActions)
         is ChatLine.Session -> SessionLine(line.message, viewModel)
     }

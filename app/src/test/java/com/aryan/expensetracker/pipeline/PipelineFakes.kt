@@ -117,13 +117,14 @@ class FakeTransactionDao : TransactionDao {
 
     // mirrors the real query: sms rows only, not manual, not a transfer, not claimed by a note
     override suspend fun findMatchCandidates(
-        amountPaise: Long,
+        minPaise: Long,
+        maxPaise: Long,
         direction: String,
         from: Long,
         until: Long,
     ): List<TransactionEntity> = rows
         .filter {
-            it.amountPaise == amountPaise && it.direction == direction &&
+            it.amountPaise in minPaise..maxPaise && it.direction == direction &&
                 it.occurredAt >= from && it.occurredAt < until &&
                 it.entrySource == AppConfig.ENTRY_SMS && !it.isManual &&
                 it.type != AppConfig.TYPE_TRANSFER && it.chatMessageId == null

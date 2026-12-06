@@ -65,6 +65,7 @@ object AppConfig {
     const val CHAT_MODE_LOG: String = "LOG"
     const val CHAT_MODE_ASK: String = "ASK"
     const val CHAT_MODE_REDATE: String = "REDATE"
+    const val CHAT_MODE_EDIT: String = "EDIT"
 
     // what became of one item of a note; ASKING waits for the user (no sms, several sms, or approximate)
     const val RESOLUTION_MATCHED: String = "MATCHED"
@@ -81,6 +82,8 @@ object AppConfig {
 
     // the router: a question word first, or a question mark, sends the text to the tool loop
     val ASK_START_WORDS: Set<String> = setOf("how", "what", "show", "which", "when")
+    // a bare "yes" or "ok" sent as a new message answers nothing; the router points to swipe-to-reply instead
+    val ACK_WORDS: Set<String> = setOf("yes", "yeah", "ok", "no", "yep", "nope", "sure")
     const val MAX_NOTE_CHARS: Int = 1000
     const val DATE_WORD_TODAY: String = "today"
     const val DATE_WORD_YESTERDAY: String = "yesterday"
@@ -91,6 +94,13 @@ object AppConfig {
 
     // matching a note item to an sms: same amount, the item's day plus or minus this many days
     const val MATCH_WINDOW_DAYS: Long = 1
+    // "2nd-5th dec": a range up to this many days is searched day by day; a longer one keeps only its first day
+    const val DAY_RANGE_MAX_DAYS: Int = 14
+    // a note amount may differ from its sms by this percent (10) or, when the note says it is a guess, this (20)
+    const val NEAR_MATCH_PERCENT: Long = 10
+    const val APPROX_MATCH_PERCENT: Long = 20
+    const val NEAR_MATCH_MAX_PILLS: Int = 4
+    val APPROX_KEYWORDS: Set<String> = setOf("around", "about", "approx", "approximately", "roughly", "~")
     // description words shorter than this, or in this list, say nothing about who was paid
     const val PAYEE_HINT_MIN_LETTERS: Int = 3
     val PAYEE_HINT_STOP_WORDS: Set<String> = setOf(
@@ -105,11 +115,30 @@ object AppConfig {
     // the chat screen
     const val CHAT_LOAD_LIMIT: Int = 300
     const val NOTE_QUOTE_MAX_LINES: Int = 2
-    const val CHAT_INPUT_MAX_LINES: Int = 5
+    const val CHAT_INPUT_MAX_LINES: Int = 4
     const val CANDIDATE_PAYEE_MAX_CHARS: Int = 18
     const val BUBBLE_MAX_WIDTH_FRACTION: Float = 0.82f
     const val NOTE_CARD_WIDTH_FRACTION: Float = 0.89f
     const val UNDONE_CONTENT_ALPHA: Float = 0.45f
+
+    // swipe right on a note to reply: drag is damped, past the trigger it replies, it never goes past the max
+    const val SWIPE_REPLY_TRIGGER_DP: Float = 56f
+    const val SWIPE_REPLY_MAX_DP: Float = 80f
+    const val SWIPE_REPLY_DRAG_FACTOR: Float = 0.5f
+    // the reply arrow grows from this scale to full size as the drag reaches the trigger
+    const val SWIPE_REPLY_ICON_MIN_SCALE: Float = 0.6f
+
+    // a smart reply: at most this many edits, and a question from the model is cut to this length
+    // forty, not ten: a reply naming days without saying which gives every item of the note its own MOVE_ANY
+    const val REPLY_MAX_EDITS: Int = 40
+    const val REPLY_QUESTION_MAX_CHARS: Int = 200
+
+    // reply animations, kept short and quiet
+    const val REPLY_CHIP_ANIM_MILLIS: Int = 180
+    const val REPLY_HIGHLIGHT_MILLIS: Long = 1600
+    const val REPLY_HIGHLIGHT_FADE_MILLIS: Int = 900
+    const val READING_PULSE_MILLIS: Int = 900
+    const val READING_PULSE_MIN_ALPHA: Float = 0.45f
     // white overlays on the green bubble and card, from the markup's rgba(255,255,255,a)
     const val QUOTE_FILL_ALPHA: Float = 0.12f
     const val SCOPE_PILL_ALPHA: Float = 0.16f

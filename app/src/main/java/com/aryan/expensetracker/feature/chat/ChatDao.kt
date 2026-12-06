@@ -1,6 +1,7 @@
 package com.aryan.expensetracker.feature.chat
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
@@ -31,14 +32,24 @@ interface ChatDao {
     @Insert
     suspend fun insertItems(items: List<ChatItemEntity>)
 
+    @Insert
+    suspend fun insertItem(item: ChatItemEntity): Long
+
     @Update
     suspend fun updateItem(item: ChatItemEntity)
+
+    @Delete
+    suspend fun deleteItem(item: ChatItemEntity)
 
     @Query("SELECT * FROM chat_items WHERE id = :id")
     suspend fun itemById(id: Long): ChatItemEntity?
 
     @Query("SELECT * FROM chat_items WHERE messageId = :messageId ORDER BY position")
     suspend fun itemsFor(messageId: Long): List<ChatItemEntity>
+
+    // every REDATE and EDIT aimed at one note, oldest first; the newest one is the only one Undo may touch
+    @Query("SELECT * FROM chat_messages WHERE replyToId = :targetId AND role = 'USER' ORDER BY id")
+    suspend fun repliesTo(targetId: Long): List<ChatMessageEntity>
 
     // every item of the loaded page; message ids only grow, so the first loaded id bounds the page
     @Query("SELECT * FROM chat_items WHERE messageId >= :fromMessageId ORDER BY messageId, position")
