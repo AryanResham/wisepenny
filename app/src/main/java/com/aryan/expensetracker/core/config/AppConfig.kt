@@ -276,6 +276,12 @@ object AppConfig {
     // a bank balance this much older than the 1st is too stale to stand in for "start of month"
     const val BALANCE_START_MAX_AGE_MS: Long = 3L * 24 * 60 * 60 * 1000
 
+    // the launch-time inbox catch-up runs as expedited work; API 29/30 shows this quiet notification while it runs
+    const val CATCH_UP_CHANNEL_ID: String = "inbox-catch-up"
+    const val CATCH_UP_CHANNEL_NAME: String = "Reading SMS inbox"
+    const val CATCH_UP_NOTIFICATION_ID: Int = 1502
+    const val CATCH_UP_NOTIFICATION_TITLE: String = "Reading your bank SMS"
+
     const val DATABASE_NAME: String = "expense-tracker.db"
     const val DATABASE_VERSION: Int = 3
     const val PREFS_NAME: String = "expense-tracker-prefs"

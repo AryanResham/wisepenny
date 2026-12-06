@@ -45,16 +45,16 @@ class MessagePipeline(
 ) {
 
     // one message in, one outcome out; nothing below is allowed to throw past this point
-    suspend fun process(message: PendingMessageEntity): PipelineOutcome {
+    suspend fun process(message: PendingMessageEntity, isModelAllowed: Boolean = true): PipelineOutcome {
         return try {
-            runSteps(message)
+            runSteps(message, isModelAllowed)
         } catch (error: Exception) {
             Log.e(TAG, "message ${message.id} threw: ${error.javaClass.simpleName}")
             PipelineOutcome.Failed(error.javaClass.simpleName)
         }
     }
 
-    private suspend fun runSteps(message: PendingMessageEntity): PipelineOutcome {
+    private suspend fun runSteps(message: PendingMessageEntity, isModelAllowed: Boolean): PipelineOutcome {
         // Step 1: a message a past run finished with must never cost a second look
         if (processedMessageDao.exists(message.messageHash)) return PipelineOutcome.Ignored("repost")
 
@@ -69,7 +69,7 @@ class MessagePipeline(
 
         // Step 3: the templates are the fast path and cost nothing
         val draft = regexExtractor.extract(message.body, message.receivedAt)
-            ?: return fallBackToModel(message)
+            ?: return fallBackToModel(message, isModelAllowed)
 
         return save(message, draft)
     }
@@ -85,8 +85,9 @@ class MessagePipeline(
         }
     }
 
-    // Step 4: no template fit, so the model stands in; offline it waits rather than burning an attempt
-    private suspend fun fallBackToModel(message: PendingMessageEntity): PipelineOutcome {
+    // Step 4: no template fit, so the model stands in; held back or offline it waits rather than burning an attempt
+    private suspend fun fallBackToModel(message: PendingMessageEntity, isModelAllowed: Boolean): PipelineOutcome {
+        if (!isModelAllowed) return PipelineOutcome.WaitForQuota // the drain already hit a wall this run; not logged per message
         if (!networkChecker.isOnline()) return PipelineOutcome.WaitForNetwork
 
         return when (val outcome = llmFallbackExtractor.extract(message.body, message.receivedAt)) {

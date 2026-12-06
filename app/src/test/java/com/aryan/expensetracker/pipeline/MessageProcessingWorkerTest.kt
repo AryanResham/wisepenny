@@ -19,6 +19,8 @@ import org.junit.Test
 
 private const val NO_TEMPLATE_FITS = "An unreadable bank update in a shape we have never seen"
 
+private const val A_CARD_MESSAGE = "Spent Rs.250.00 From HDFC Bank Card x1234 At Some Shop On 2026-12-05:10:30:00"
+
 private const val A_MODEL_TRANSACTION = """
 {"isTransaction":true,"amount":"250.00","direction":"DEBIT","merchant":"Some Shop","referenceNumber":"REF1"}
 """
@@ -63,9 +65,9 @@ class MessageProcessingWorkerTest {
         assertEquals(3, pendingMessageDao.queue.single().attemptCount)
     }
 
-    // one rate limit means every message behind it would get the same answer, so the drain stops
+    // one rate limit means every later model call would get the same answer, so the model is asked only once
     @Test
-    fun aRateLimitStopsTheDrainAndBurnsNoAttempts() = runTest {
+    fun aRateLimitAsksTheModelOnceAndBurnsNoAttempts() = runTest {
         val first = queued(attemptCount = 2)
         val second = queued(attemptCount = 0).copy(id = 2L, messageHash = "hash-two", receivedAt = first.receivedAt + 1)
         val pendingMessageDao = FakePendingMessageDao(listOf(first, second))
@@ -76,7 +78,30 @@ class MessageProcessingWorkerTest {
         assertEquals(2, report.waiting)
         assertEquals(1, client.extractionCalls)
         assertEquals(2, pendingMessageDao.queue.first { it.id == 1L }.attemptCount)
+        assertEquals(0, pendingMessageDao.queue.first { it.id == 2L }.attemptCount)
         assertTrue(transactionDao.rows.isEmpty())
+    }
+
+    // the backfill bug: a rate-limited head of the queue must not block what the templates read for free
+    @Test
+    fun aRateLimitedFirstMessageDoesNotBlockTemplateReadableOnes() = runTest {
+        val first = queued(attemptCount = 1)
+        val readable = queued(attemptCount = 0)
+            .copy(id = 2L, body = A_CARD_MESSAGE, messageHash = "hash-two", receivedAt = first.receivedAt + 1)
+        val unreadable = queued(attemptCount = 0)
+            .copy(id = 3L, messageHash = "hash-three", receivedAt = first.receivedAt + 2)
+        val pendingMessageDao = FakePendingMessageDao(listOf(first, readable, unreadable))
+        val client = FakeLlmClient(AppResult.Failure(AppConfig.LLM_REASON_RATE_LIMITED))
+
+        val report = drainQueue(pendingMessageDao, transactionDao, pipelineWith(client, isOnline = true))
+
+        assertEquals(1, report.saved)
+        assertEquals(2, report.waiting)
+        assertEquals(1, client.extractionCalls)
+        assertEquals(AppConfig.SOURCE_REGEX, transactionDao.rows.single().source)
+        assertEquals(listOf(1L, 3L), pendingMessageDao.queue.map { it.id }.sorted())
+        assertEquals(1, pendingMessageDao.queue.first { it.id == 1L }.attemptCount)
+        assertEquals(0, pendingMessageDao.queue.first { it.id == 3L }.attemptCount)
     }
 
     @Test

@@ -66,9 +66,10 @@ suspend fun drainQueue(
     var waiting = 0
     var failed = 0
     var gaveUp = 0
+    var isModelAllowed = true
 
-    for ((index, message) in queue.withIndex()) {
-        when (outcomeFor(messagePipeline, message)) {
+    for (message in queue) {
+        when (outcomeFor(messagePipeline, message, isModelAllowed)) {
             is PipelineOutcome.Saved -> {
                 pendingMessageDao.delete(message)
                 saved++
@@ -77,10 +78,10 @@ suspend fun drainQueue(
                 pendingMessageDao.delete(message)
                 ignored++
             }
-            // no network or no quota hits every message the same, so stop here and let backoff run
+            // no network or no quota would hit every later model call too, so the rest of the run is templates only
             PipelineOutcome.WaitForNetwork, PipelineOutcome.WaitForQuota -> {
-                waiting = queue.size - index
-                break
+                waiting++
+                isModelAllowed = false
             }
             // the pipeline already logged why; here the message is only counted
             is PipelineOutcome.Failed -> {
@@ -95,9 +96,10 @@ suspend fun drainQueue(
 private suspend fun outcomeFor(
     messagePipeline: MessagePipeline,
     message: PendingMessageEntity,
+    isModelAllowed: Boolean,
 ): PipelineOutcome {
     return try {
-        messagePipeline.process(message)
+        messagePipeline.process(message, isModelAllowed)
     } catch (error: Exception) {
         PipelineOutcome.Failed(error.javaClass.simpleName)
     }

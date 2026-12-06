@@ -50,7 +50,7 @@ fun hasRequiredPermissions(context: Context): Boolean {
 fun OnboardingScreen(onDone: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as ExpenseTrackerApp).container
-    val viewModel: OnboardingViewModel = viewModel(factory = OnboardingViewModel.factory(container))
+    val viewModel: OnboardingViewModel = viewModel(factory = OnboardingViewModel.factory(container, context.applicationContext))
 
     var isGranted by remember { mutableStateOf(hasRequiredPermissions(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(

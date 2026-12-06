@@ -1,0 +1,32 @@
+package com.aryan.expensetracker.pipeline.capture
+
+import android.content.Context
+import android.util.Log
+import androidx.work.BackoffPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkManager
+import com.aryan.expensetracker.core.config.AppConfig
+import java.util.concurrent.TimeUnit
+
+private const val TAG = "InboxCatchUpScheduler"
+private const val UNIQUE_WORK_NAME = "inbox-catch-up"
+
+object InboxCatchUpScheduler {
+
+    // expedited so it starts at once; out of quota it still runs as plain work
+    fun enqueue(context: Context) {
+        try {
+            val request = OneTimeWorkRequestBuilder<InboxCatchUpWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, AppConfig.WORKER_BACKOFF_SECONDS, TimeUnit.SECONDS)
+                .build()
+
+            // KEEP: a catch-up already running reads to the newest sms, so a second one would add nothing
+            WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.KEEP, request)
+        } catch (error: Exception) {
+            Log.e(TAG, "could not enqueue catch-up work: ${error.javaClass.simpleName}")
+        }
+    }
+}

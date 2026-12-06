@@ -275,6 +275,26 @@ class MessagePipelineTest {
     }
 
     @Test
+    fun aHeldBackModelWaitsWithoutBeingCalled() = runTest {
+        val client = anyClient()
+
+        val outcome = pipelineWith(client).process(message(), isModelAllowed = false)
+
+        assertEquals(PipelineOutcome.WaitForQuota, outcome)
+        assertEquals(0, client.extractionCalls)
+        assertTrue(transactionDao.rows.isEmpty())
+        assertTrue(processedMessageDao.records.isEmpty())
+    }
+
+    @Test
+    fun aHeldBackModelStillLetsTheTemplatesSave() = runTest {
+        val outcome = pipelineWith(anyClient()).process(message(body = A_CARD_MESSAGE), isModelAllowed = false)
+
+        assertTrue(outcome is PipelineOutcome.Saved)
+        assertEquals(AppConfig.SOURCE_REGEX, transactionDao.rows.single().source)
+    }
+
+    @Test
     fun rejectsADirectionTheModelInvented() = runTest {
         val client = FakeLlmClient(
             AppResult.Success("""{"isTransaction":true,"amount":"10","direction":"debit","merchant":"Shop"}""")
