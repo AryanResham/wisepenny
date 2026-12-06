@@ -48,6 +48,28 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     fun observeById(id: Long): Flow<TransactionEntity?>
 
+    // a note item's possible sms rows: same amount and direction, inside the window, not a transfer,
+    // not a row the user added, and not already claimed by another note (decision 7)
+    @Query(
+        "SELECT * FROM transactions WHERE amountPaise = :amountPaise AND direction = :direction " +
+            "AND occurredAt >= :from AND occurredAt < :until AND entrySource = 'SMS' AND isManual = 0 " +
+            "AND type != 'TRANSFER' AND chatMessageId IS NULL ORDER BY occurredAt"
+    )
+    suspend fun findMatchCandidates(
+        amountPaise: Long,
+        direction: String,
+        from: Long,
+        until: Long,
+    ): List<TransactionEntity>
+
+    // the chat cards follow the rows they point at, so an edit or delete shows at once
+    @Query("SELECT * FROM transactions WHERE id IN (:ids)")
+    fun observeByIds(ids: List<Long>): Flow<List<TransactionEntity>>
+
+    // cheap: unhides the cash scope on the log the moment a first cash entry exists
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions WHERE entrySource = 'CASH')")
+    fun observeHasCash(): Flow<Boolean>
+
     // tells the empty state apart: no rows this month, or no rows ever
     @Query("SELECT COUNT(*) FROM transactions")
     fun observeTotalCount(): Flow<Int>

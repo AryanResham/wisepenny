@@ -52,8 +52,63 @@ object AppConfig {
     // the hard ceiling on rows that leave the device for one question
     const val MAX_TOOL_ROWS: Int = 60
 
-    // how much of the conversation is replayed to the model; history is in memory only
+    // how much of the conversation is replayed to the model; that transcript is in memory, the visible one is saved
     const val CHAT_HISTORY_TURNS: Int = 20
+
+    // chat history: who wrote a message, and which mode the router picked for a user message
+    const val CHAT_ROLE_USER: String = "USER"
+    const val CHAT_ROLE_BOT: String = "BOT"
+    const val CHAT_MODE_LOG: String = "LOG"
+    const val CHAT_MODE_ASK: String = "ASK"
+    const val CHAT_MODE_REDATE: String = "REDATE"
+
+    // what became of one item of a note; ASKING waits for the user (no sms, several sms, or approximate)
+    const val RESOLUTION_MATCHED: String = "MATCHED"
+    const val RESOLUTION_CASH: String = "CASH"
+    const val RESOLUTION_BANK: String = "BANK"
+    const val RESOLUTION_SKIPPED: String = "SKIPPED"
+    const val RESOLUTION_ASKING: String = "ASKING"
+
+    // a row typed in chat rather than read from an sms; its hash only has to satisfy the unique index
+    const val SOURCE_CHAT: String = "CHAT"
+    const val MANUAL_HASH_PREFIX: String = "manual-"
+    const val METHOD_HINT_CASH: String = "cash"
+    const val NOTE_DIRECTION_CREDIT: String = "credit"
+
+    // the router: a question word first, or a question mark, sends the text to the tool loop
+    val ASK_START_WORDS: Set<String> = setOf("how", "what", "show", "which", "when")
+    const val MAX_NOTE_CHARS: Int = 1000
+    const val DATE_WORD_TODAY: String = "today"
+    const val DATE_WORD_YESTERDAY: String = "yesterday"
+    // "1st", "2nd", and typos like "2md": a day number may carry up to two letters
+    const val MAX_ORDINAL_SUFFIX_LETTERS: Int = 2
+    const val YEAR_DIGITS: Int = 4
+    const val TWO_DIGIT_YEAR_BASE: Int = 2000
+
+    // matching a note item to an sms: same amount, the item's day plus or minus this many days
+    const val MATCH_WINDOW_DAYS: Long = 1
+    // description words shorter than this, or in this list, say nothing about who was paid
+    const val PAYEE_HINT_MIN_LETTERS: Int = 3
+    val PAYEE_HINT_STOP_WORDS: Set<String> = setOf(
+        "FOR", "AND", "THE", "WITH", "PAID", "FROM", "INTO", "CASH", "SPENT", "AROUND", "BACK",
+    )
+    // an entry dated to another day than the note was sent sits at midday, clear of the window edges
+    const val NOTE_ENTRY_HOUR: Int = 12
+    const val THOUSAND_MULTIPLIER: Long = 1000L
+    const val NOTE_DESCRIPTION_MAX_CHARS: Int = 60
+    const val NOTE_NO_DESCRIPTION: String = "No note"
+
+    // the chat screen
+    const val CHAT_LOAD_LIMIT: Int = 300
+    const val NOTE_QUOTE_MAX_LINES: Int = 2
+    const val CHAT_INPUT_MAX_LINES: Int = 5
+    const val CANDIDATE_PAYEE_MAX_CHARS: Int = 18
+    const val BUBBLE_MAX_WIDTH_FRACTION: Float = 0.82f
+    const val NOTE_CARD_WIDTH_FRACTION: Float = 0.89f
+    const val UNDONE_CONTENT_ALPHA: Float = 0.45f
+    // white overlays on the green bubble and card, from the markup's rgba(255,255,255,a)
+    const val QUOTE_FILL_ALPHA: Float = 0.12f
+    const val SCOPE_PILL_ALPHA: Float = 0.16f
 
     // regex does the work now, so importing the whole inbox costs nothing
     const val BACKFILL_DAYS: Int = 3650

@@ -17,6 +17,10 @@ import com.aryan.expensetracker.core.location.LocationProvider
 import com.aryan.expensetracker.core.net.AndroidNetworkChecker
 import com.aryan.expensetracker.core.net.NetworkChecker
 import com.aryan.expensetracker.core.prefs.AppPrefs
+import com.aryan.expensetracker.feature.chat.ChatDao
+import com.aryan.expensetracker.feature.chat.NoteParser
+import com.aryan.expensetracker.feature.chat.NoteWriter
+import com.aryan.expensetracker.feature.chat.QuickLogger
 import com.aryan.expensetracker.feature.transactions.CaptureMark
 import com.aryan.expensetracker.feature.transactions.TransactionDao
 import com.aryan.expensetracker.pipeline.DatabaseWriter
@@ -98,6 +102,12 @@ class AppContainer(context: Context) {
     val autoTagger: AutoTagger = AutoTagger(payeeRuleDao, transactionDao)
 
     val databaseWriter: DatabaseWriter = DatabaseWriter { block -> database.withTransaction(block) }
+
+    // chat quick log: notes are parsed by one model call, matched and written by plain code
+    val chatDao: ChatDao = database.chatDao()
+    val noteParser: NoteParser = NoteParser(llmClient)
+    val noteWriter: NoteWriter = NoteWriter(transactionDao)
+    val quickLogger: QuickLogger = QuickLogger(chatDao, noteWriter, databaseWriter, json)
 
     // chat: the agent drives the tool loop, AgentTools runs the queries and the confirmed write
     val agentTools: AgentTools = AgentTools(transactionDao, payeeRuleDao, json)

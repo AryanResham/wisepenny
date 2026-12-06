@@ -70,6 +70,27 @@ class FakeTransactionDao : TransactionDao {
         .sortedByDescending { it.occurredAt }
         .take(limit)
 
+    // mirrors the real query: sms rows only, not manual, not a transfer, not claimed by a note
+    override suspend fun findMatchCandidates(
+        amountPaise: Long,
+        direction: String,
+        from: Long,
+        until: Long,
+    ): List<TransactionEntity> = rows
+        .filter {
+            it.amountPaise == amountPaise && it.direction == direction &&
+                it.occurredAt >= from && it.occurredAt < until &&
+                it.entrySource == AppConfig.ENTRY_SMS && !it.isManual &&
+                it.type != AppConfig.TYPE_TRANSFER && it.chatMessageId == null
+        }
+        .sortedBy { it.occurredAt }
+
+    override fun observeByIds(ids: List<Long>): Flow<List<TransactionEntity>> =
+        flowOf(rows.filter { it.id in ids })
+
+    override fun observeHasCash(): Flow<Boolean> =
+        flowOf(rows.any { it.entrySource == AppConfig.ENTRY_CASH })
+
     override fun observeTotalCount(): Flow<Int> = flowOf(rows.size)
 
     override suspend fun setTag(ids: List<Long>, tag: String?, description: String?) {
