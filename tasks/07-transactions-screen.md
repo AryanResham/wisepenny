@@ -1,5 +1,15 @@
 # Task 07 - Transactions screen
 
+> **SUPERSEDED by task 10 (`tasks/10-log-screen.md`) for the screen's look.** These rules no longer apply:
+> design rule 2 "avoid stacking Cards / one continuous list" (days are now white cards and the total is in a green card);
+> "Untagged is normal and must look normal: no badge, no count" (rows show a dashed Untagged pill and the Untagged chip
+> counts the current month; there is still no Chat badge); "Debits plain, credits with a +" (debits now show `−₹1,299`);
+> "Follow the device theme, dynamic colour, dark mode" (fixed light palette from the version 2 tokens);
+> "Touch targets >= 48dp" (the HANDOFF's 44dp minimum); "Stock Material 3 icons only" (outline icons from the design's
+> SVG paths); "Money is formatted ONLY through formatPaise" (all money still goes through `core/money/Money.kt`, now
+> via `formatRupees` / `formatSignedRupees`); and the day header format `Mon 14 Oct` (now `Today · Sat, 5 Dec`).
+> Tagging, bulk tagging, undo, search, month switching, the original SMS in the sheet and the health strip still apply.
+
 Read `RULEBOOK.md` first. Depends on task 06 (regex extraction + new data model) being merged and green.
 
 ## Goal

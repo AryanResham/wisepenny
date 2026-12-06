@@ -100,7 +100,7 @@ One short line above a block. Say WHAT it does, HOW, and WHY - in that order, on
 ## 8. Tests
 
 Keep them few and useful. They exist so a verifier can prove a task works without a phone.
-- Unit tests only for: money parsing, the SMS filter, and the pipeline's decision logic (using in-memory fakes for DAOs, network, and Gemini).
+- Unit tests only for: money parsing and formatting, the SMS filter, the pipeline's decision logic (using in-memory fakes for DAOs, network, and Gemini), and pure display functions that make no Compose or Android calls (formatting, filtering, grouping).
 - No UI tests. No instrumented tests.
 - A test file mirrors the file it tests: `MessagePipeline.kt` -> `MessagePipelineTest.kt`.
 
@@ -132,3 +132,21 @@ Verifier (a fresh agent that did not write the code):
 - Adding a dependency not listed in section 4.
 - A comment longer than one line, except numbered steps.
 - Clever code where dumb code works.
+- A hardcoded colour outside `core/ui/theme/DesignTokens.kt`: no `Color(0x...)` hex and no named `Color.Gray`-style constant anywhere else.
+
+## 11. UI design
+
+The source is `design-handoff/version 2/` (HANDOFF.md, pics/, screens/*.dc.html as markup). Version 1 is superseded.
+
+- Tokens live in ONE file: `core/ui/theme/DesignTokens.kt`. `Theme.kt` maps them into the Material colour scheme
+  (every role set, so no Material default purple leaks) plus `LocalExtraColors` for the few tokens Material has no role for.
+- Screens read colours from `MaterialTheme.colorScheme` or `LocalExtraColors.current` only, and text styles from `MaterialTheme.typography`.
+- Light theme only for now. No dynamic (wallpaper) colour, no dark theme.
+- Font: Inter is optional. `AppFontFamily` in `Type.kt` uses the Inter files in `res/font` when they are present and
+  `FontFamily.SansSerif` when they are not; it is a one-line swap (see tasks/10). Never download fonts without the user's approval.
+- HANDOFF pixel values win over Material defaults. Design px map 1:1 to dp and sp.
+- Compose naming conventions are intentional exceptions to section 6: `LocalExtraColors`, PascalCase icon vals (`LineIcons.ChevronLeft`), `AppTypography`, `AppFontFamily`.
+- Hidden, not stubbed: a control whose target screen does not exist yet is not shown at all. No dead buttons, no "coming soon".
+- Superseded by the version 2 design (task 10): task 07's "no Cards, one continuous list" (days are cards now);
+  task 07's "untagged looks normal: no badge, no count" (dashed Untagged pill, and a count on the Untagged chip for the
+  current month only; still no Chat badge); task 09's "debits plain" (debits are signed `−₹1,299`, credits `+₹600`).
