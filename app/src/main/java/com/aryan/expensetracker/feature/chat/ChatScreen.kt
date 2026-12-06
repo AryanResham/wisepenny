@@ -46,7 +46,7 @@ private const val READING_LINE = "Reading your note..."
 
 // the quick log: notes become matched entries, questions go to the tool loop, history is kept
 @Composable
-fun ChatScreen(onOpenTransaction: (Long) -> Unit) {
+fun ChatScreen(onOpenTransaction: (Long) -> Unit, menuItems: List<ChatMenuItem>) {
     val viewModel = rememberChatViewModel()
     val thread by viewModel.thread.collectAsState()
     val isWorking by viewModel.isWorking.collectAsState()
@@ -73,7 +73,7 @@ fun ChatScreen(onOpenTransaction: (Long) -> Unit) {
     )
 
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        ChatHeader()
+        ChatHeader(menuItems)
         Box(modifier = Modifier.weight(1f)) {
             if (thread.isEmpty()) EmptyState(viewModel.hasApiKey) else ThreadList(thread, viewModel, cardActions)
         }
@@ -98,7 +98,7 @@ private fun rememberChatViewModel(): ChatViewModel {
 }
 
 @Composable
-private fun ChatHeader() {
+private fun ChatHeader(menuItems: List<ChatMenuItem>) {
     Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
@@ -111,7 +111,7 @@ private fun ChatHeader() {
             ) {
                 Icon(LineIcons.Sparkle, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(text = "Quick log", style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "Drop notes. They get matched to your SMS.",
@@ -119,6 +119,7 @@ private fun ChatHeader() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            ChatMenu(menuItems)
         }
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }

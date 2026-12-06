@@ -93,6 +93,7 @@ private fun rememberTransactionsViewModel(): TransactionsViewModel {
                     container.payeeRuleDao,
                     container.pendingMessageDao,
                     container.captureMark,
+                    container.logLink,
                 )
             }
         }

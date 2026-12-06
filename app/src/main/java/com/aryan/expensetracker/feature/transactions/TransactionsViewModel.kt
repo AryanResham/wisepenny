@@ -50,6 +50,7 @@ class TransactionsViewModel(
     private val payeeRuleDao: PayeeRuleDao,
     private val pendingMessageDao: PendingMessageDao,
     private val captureMark: CaptureMark,
+    private val logLink: LogLink,
 ) : ViewModel() {
 
     private val monthState = MutableStateFlow(YearMonth.now())
@@ -124,6 +125,17 @@ class TransactionsViewModel(
         .map { count -> count == 0 }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    // the tag summary's "Tag them" lands here even while this tab is hidden; applied once, then cleared
+    init {
+        viewModelScope.launch {
+            logLink.untaggedRequest.collect { month ->
+                if (month == null) return@collect
+                showUntagged(month)
+                logLink.clear()
+            }
+        }
+    }
+
     // prefs are not reactive, so the capture mark is re-read whenever the screen comes forward
     fun refreshStatus() {
         lastSeenSmsAtState.value = captureMark.lastSeenSmsAt()
@@ -131,6 +143,14 @@ class TransactionsViewModel(
 
     fun changeMonth(step: Int) {
         monthState.value = monthState.value.plusMonths(step.toLong())
+    }
+
+    // the month's untagged rows and nothing else: search cleared so the list is the month, chip on, selection dropped
+    fun showUntagged(month: YearMonth) {
+        monthState.value = month
+        queryState.value = ""
+        filterState.value = LogFilter.UNTAGGED
+        selectedIdsState.value = emptySet()
     }
 
     fun setQuery(text: String) {

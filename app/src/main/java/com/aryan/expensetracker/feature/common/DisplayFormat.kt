@@ -82,3 +82,7 @@ fun amountColorForType(type: String): Color =
 // "1 Dec 2026", the transaction screen's date line
 fun formatFullDate(epochMillis: Long, zone: ZoneId): String =
     Instant.ofEpochMilli(epochMillis).atZone(zone).format(SHORT_DATE_WITH_YEAR_FORMATTER)
+
+// "3 Dec", an entry's date inside a month whose name and year the header already shows
+fun formatShortDate(epochMillis: Long, zone: ZoneId): String =
+    Instant.ofEpochMilli(epochMillis).atZone(zone).format(SHORT_DATE_FORMATTER)

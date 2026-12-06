@@ -154,6 +154,14 @@ object AppConfig {
     // greyed-out icon buttons (the month arrows) keep the design's 38% content alpha
     const val DISABLED_CONTENT_ALPHA: Float = 0.38f
 
+    // a tag's share bar never shrinks below this, so the smallest tag still shows a sliver
+    const val TAG_BAR_MIN_PERCENT: Int = 3
+
+    // the overview bar's track: white over the green card at the design's 18%
+    const val OVERVIEW_BAR_TRACK_ALPHA: Float = 0.18f
+
+    const val PERCENT_SCALE: Long = 100L
+
     // initials: a one-word name gives two letters, a longer name gives one letter from each of two words
     const val INITIALS_FROM_ONE_WORD: Int = 2
     const val INITIALS_FROM_EACH_WORD: Int = 1

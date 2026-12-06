@@ -41,6 +41,7 @@ class TransactionsViewModelTest {
         payeeRuleDao,
         FakePendingMessageDao(emptyList()),
         CaptureMark { 0L },
+        LogLink(),
     )
 
     // the fake serves rows when the view model is built, so rows are added first, dated now in the system zone

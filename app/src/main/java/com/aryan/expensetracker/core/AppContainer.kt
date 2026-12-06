@@ -21,7 +21,9 @@ import com.aryan.expensetracker.feature.chat.ChatDao
 import com.aryan.expensetracker.feature.chat.NoteParser
 import com.aryan.expensetracker.feature.chat.NoteWriter
 import com.aryan.expensetracker.feature.chat.QuickLogger
+import com.aryan.expensetracker.feature.tags.TagSummaryDao
 import com.aryan.expensetracker.feature.transactions.CaptureMark
+import com.aryan.expensetracker.feature.transactions.LogLink
 import com.aryan.expensetracker.feature.transactions.TransactionDao
 import com.aryan.expensetracker.pipeline.DatabaseWriter
 import com.aryan.expensetracker.pipeline.MessagePipeline
@@ -58,6 +60,7 @@ class AppContainer(context: Context) {
     val payeeRuleDao: PayeeRuleDao = database.payeeRuleDao()
     val pendingMessageDao: PendingMessageDao = database.pendingMessageDao()
     val processedMessageDao: ProcessedMessageDao = database.processedMessageDao()
+    val tagSummaryDao: TagSummaryDao = database.tagSummaryDao()
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
         .callTimeout(AppConfig.GEMINI_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -70,6 +73,9 @@ class AppContainer(context: Context) {
     val appPrefs: AppPrefs = AppPrefs(context)
 
     val captureMark: CaptureMark = CaptureMark { appPrefs.getLastSeenSmsAt() }
+
+    // "Tag them" on the tag summary hands its month to the Log through this
+    val logLink: LogLink = LogLink()
 
     val bankMessageFilter: BankMessageFilter = BankMessageFilter()
 

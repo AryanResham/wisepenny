@@ -15,9 +15,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.aryan.expensetracker.feature.chat.ChatMenuItem
 import com.aryan.expensetracker.feature.chat.ChatScreen
 import com.aryan.expensetracker.feature.onboarding.OnboardingScreen
 import com.aryan.expensetracker.feature.onboarding.hasRequiredPermissions
+import com.aryan.expensetracker.feature.tags.TagSummaryScreen
 import com.aryan.expensetracker.feature.transactions.TransactionDetailScreen
 import com.aryan.expensetracker.feature.transactions.TransactionsScreen
 
@@ -28,8 +30,15 @@ object Routes {
     const val ARG_TRANSACTION_ID: String = "id"
     const val TRANSACTION_DETAIL: String = "transaction/{$ARG_TRANSACTION_ID}"
 
+    const val TAG_SUMMARY: String = "tag-summary"
+
     fun transactionDetail(id: Long): String = "transaction/$id"
 }
+
+private const val TAG_SUMMARY_LABEL: String = "Tag summary"
+
+// screens pushed over a tab carry their own back arrow, so no tabs show under them
+private val ROUTES_WITHOUT_TABS: Set<String> = setOf(Routes.ONBOARDING, Routes.TRANSACTION_DETAIL, Routes.TAG_SUMMARY)
 
 @Composable
 fun AppNavHost() {
@@ -44,7 +53,7 @@ fun AppNavHost() {
     Scaffold(
         bottomBar = {
             // no tabs during onboarding (they would skip the permission grant) or on a transaction, which has its own bar
-            if (currentRoute != Routes.ONBOARDING && currentRoute != Routes.TRANSACTION_DETAIL) {
+            if (currentRoute !in ROUTES_WITHOUT_TABS) {
                 AppBottomBar(currentRoute) { route -> navigateToTab(navController, route) }
             }
         }
@@ -58,7 +67,15 @@ fun AppNavHost() {
                 TransactionsScreen(onOpenTransaction = { id -> openTransaction(navController, id) })
             }
             composable(Routes.CHAT) {
-                ChatScreen(onOpenTransaction = { id -> openTransaction(navController, id) })
+                val menuItems = remember(navController) { chatMenuItems(navController) }
+                ChatScreen(onOpenTransaction = { id -> openTransaction(navController, id) }, menuItems = menuItems)
+            }
+            composable(Routes.TAG_SUMMARY) {
+                TagSummaryScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenTransaction = { id -> openTransaction(navController, id) },
+                    onOpenLog = { navigateToTab(navController, Routes.TRANSACTIONS) },
+                )
             }
             composable(
                 route = Routes.TRANSACTION_DETAIL,
@@ -73,6 +90,11 @@ fun AppNavHost() {
         }
     }
 }
+
+// the chat header's three-dots items; a screen reachable from chat is one line here
+private fun chatMenuItems(navController: NavController): List<ChatMenuItem> = listOf(
+    ChatMenuItem(TAG_SUMMARY_LABEL) { navController.navigate(Routes.TAG_SUMMARY) { launchSingleTop = true } },
+)
 
 // drops onboarding off the stack, so back from Transactions leaves the app instead of reopening it
 private fun finishOnboarding(navController: NavController) {

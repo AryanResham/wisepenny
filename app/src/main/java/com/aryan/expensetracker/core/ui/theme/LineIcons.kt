@@ -26,6 +26,15 @@ object LineIcons {
     val Undo: ImageVector = strokeIcon("Undo", "M8 6l-4 4 4 4M4 10h11a5 5 0 0 1 0 10h-3", 2f)
     val Send: ImageVector = strokeIcon("Send", "M5 12h13M13 6l6 6-6 6", 2f)
     val Check: ImageVector = strokeIcon("Check", "M5 12.5l4.5 4.5L19 7.5", 2.2f)
+    val ChevronUp: ImageVector = strokeIcon("ChevronUp", "M6 15l6-6 6 6", 2f)
+    val ChevronDown: ImageVector = strokeIcon("ChevronDown", "M6 9l6 6 6-6", 2f)
+    // Chat.dc.html's three dots are filled circles of radius 1.6, not strokes
+    val MoreDots: ImageVector = fillIcon(
+        "MoreDots",
+        "M3.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0" +
+            "M10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0" +
+            "M17.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0",
+    )
 }
 
 // a 24x24 stroke-only vector from svg path data, drawn the way the design's svgs are
@@ -43,4 +52,17 @@ private fun strokeIcon(name: String, pathData: String, strokeWidth: Float): Imag
         strokeLineWidth = strokeWidth,
         strokeLineCap = StrokeCap.Round,
         strokeLineJoin = StrokeJoin.Round,
+    ).build()
+
+// a 24x24 filled vector from svg path data; Icon's tint recolours it like the stroke icons
+private fun fillIcon(name: String, pathData: String): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = addPathNodes(pathData),
+        fill = SolidColor(DesignTokens.TEXT),
     ).build()
