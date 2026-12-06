@@ -152,23 +152,6 @@ class TransactionsViewModel(
         tagEventState.value = null
     }
 
-    // Step 1: snapshot for undo, Step 2: write tag and note, Step 3: teach the payee rule
-    fun tagOne(row: TransactionEntity, tag: String?, description: String?) {
-        viewModelScope.launch {
-            try {
-                val ids = listOf(row.id)
-                captureUndo(ids)
-                transactionDao.setTag(ids, tag, description)
-                // clearing a tag has to delete the rule too, or AutoTagger puts it straight back
-                if (tag == null) forgetPayee(row.payeeNormalized)
-                else learnPayees(listOf(row.payeeNormalized), tag)
-                announceTagWrite(ids.size, tag)
-            } catch (error: Exception) {
-                Log.e(TAG, "single tag write failed: ${error.javaClass.simpleName}")
-            }
-        }
-    }
-
     fun tagSelected(tag: String) {
         val ids = selectedIdsState.value.toList()
         if (ids.isEmpty()) return
@@ -222,17 +205,8 @@ class TransactionsViewModel(
         }
     }
 
-    private suspend fun forgetPayee(payeeNormalized: String) {
-        if (payeeNormalized.isBlank()) return
-        payeeRuleDao.deleteByPayee(payeeNormalized)
-    }
-
-    private fun announceTagWrite(count: Int, tag: String?) {
+    private fun announceTagWrite(count: Int, tag: String) {
         tagEventCount++
-        if (tag == null) {
-            tagEventState.value = TagEvent(tagEventCount, "Saved")
-            return
-        }
         val message = if (count == 1) "Tagged as $tag" else "Tagged $count as $tag"
         tagEventState.value = TagEvent(tagEventCount, message)
     }

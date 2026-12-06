@@ -46,12 +46,11 @@ private data class LogListContent(
 )
 
 @Composable
-fun TransactionsScreen() {
+fun TransactionsScreen(onOpenTransaction: (Long) -> Unit) {
     val viewModel = rememberTransactionsViewModel()
     val selectedIds by viewModel.selectedIds.collectAsState()
     val tagEvent by viewModel.tagEvent.collectAsState()
 
-    var openedRow by remember { mutableStateOf<TransactionEntity?>(null) }
     var isBulkSheetOpen by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -74,10 +73,9 @@ fun TransactionsScreen() {
             }
         },
     ) { insets ->
-        LogContent(viewModel, Modifier.padding(insets)) { row -> openedRow = row }
+        LogContent(viewModel, Modifier.padding(insets)) { row -> onOpenTransaction(row.id) }
     }
 
-    RowSheet(openedRow, viewModel) { openedRow = null }
     if (isBulkSheetOpen) {
         BulkSheet(selectedIds.size, viewModel) { isBulkSheetOpen = false }
     }
@@ -143,23 +141,6 @@ private fun TagEventEffect(
         if (result == SnackbarResult.ActionPerformed) viewModel.undoLastTag()
         viewModel.clearTagEvent()
     }
-}
-
-@Composable
-private fun RowSheet(
-    row: TransactionEntity?,
-    viewModel: TransactionsViewModel,
-    onClose: () -> Unit,
-) {
-    if (row == null) return
-    TagSheet(
-        row = row,
-        onSave = { tag, description ->
-            viewModel.tagOne(row, tag, description)
-            onClose()
-        },
-        onDismiss = onClose,
-    )
 }
 
 @Composable
