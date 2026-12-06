@@ -7,6 +7,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 private const val MINIMUM_COVERAGE_PERCENT = 90.0
 
@@ -42,6 +44,36 @@ class RegexExtractorTest {
         assertEquals("0904", draft?.accountTail)
         assertEquals("upi_sent", draft?.templateId)
         assertEquals(AppConfig.SOURCE_REGEX, draft?.source)
+    }
+
+    // arrival 2025-05-12 14:30 IST: the same bank day keeps that time, another day is midnight
+    @Test
+    fun keepsArrivalTimeOnlyWhenTheBankDateIsTheArrivalDay() {
+        val zone = ZoneId.of(AppConfig.BANK_TIME_ZONE)
+        val arrival = ZonedDateTime.of(2025, 5, 12, 14, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val earlierDayStart = ZonedDateTime.of(2025, 5, 11, 0, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+        val sameDay = extractor.extract(A_SENT_MESSAGE, arrival)
+        val otherDay = extractor.extract(A_SENT_MESSAGE.replace("12/05/25", "11/05/25"), arrival)
+
+        assertEquals(arrival, sameDay?.occurredAt)
+        assertEquals(earlierDayStart, otherDay?.occurredAt)
+    }
+
+    // arrival 2025-12-28 14:30 IST: a future year typo or a stale date falls back to arrival, a recent one is kept
+    @Test
+    fun trustsTheBankDateOnlyWithinTheLagWindowBeforeArrival() {
+        val zone = ZoneId.of(AppConfig.BANK_TIME_ZONE)
+        val arrival = ZonedDateTime.of(2025, 12, 28, 14, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val threeDaysBeforeStart = ZonedDateTime.of(2025, 12, 25, 0, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+        val futureTypo = extractor.extract(A_SENT_MESSAGE.replace("12/05/25", "28/12/26"), arrival)
+        val threeDaysBefore = extractor.extract(A_SENT_MESSAGE.replace("12/05/25", "25/12/25"), arrival)
+        val thirtyDaysBefore = extractor.extract(A_SENT_MESSAGE.replace("12/05/25", "28/11/25"), arrival)
+
+        assertEquals(arrival, futureTypo?.occurredAt)
+        assertEquals(threeDaysBeforeStart, threeDaysBefore?.occurredAt)
+        assertEquals(arrival, thirtyDaysBefore?.occurredAt)
     }
 
     @Test

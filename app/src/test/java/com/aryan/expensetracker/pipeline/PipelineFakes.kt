@@ -173,6 +173,13 @@ class FakeTransactionDao : TransactionDao {
     override suspend fun countByPayee(payeeNormalized: String): Int =
         rows.count { it.payeeNormalized == payeeNormalized }
 
+    override suspend fun findSmsRows(): List<TransactionEntity> =
+        rows.filter { it.entrySource == AppConfig.ENTRY_SMS && !it.isManual && it.source != AppConfig.SOURCE_CHAT }
+
+    override suspend fun setOccurredAt(id: Long, occurredAt: Long) {
+        replaceWhere(listOf(id)) { it.copy(occurredAt = occurredAt) }
+    }
+
     override suspend fun insert(transaction: TransactionEntity): Long {
         rows.add(transaction.copy(id = nextId))
         nextId++

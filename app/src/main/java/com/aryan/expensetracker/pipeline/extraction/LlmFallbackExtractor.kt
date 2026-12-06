@@ -100,10 +100,11 @@ class LlmFallbackExtractor(
     private fun parseBankDate(isoDate: String?, receivedAt: Long): Long {
         if (isoDate.isNullOrBlank()) return receivedAt
         return try {
-            LocalDate.parse(isoDate)
+            val dayStart = LocalDate.parse(isoDate)
                 .atStartOfDay(ZoneId.of(AppConfig.BANK_TIME_ZONE))
                 .toInstant()
                 .toEpochMilli()
+            chooseOccurredAt(dayStart, receivedAt)
         } catch (error: DateTimeParseException) {
             receivedAt
         }

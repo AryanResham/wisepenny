@@ -118,6 +118,13 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE payeeNormalized = :payeeNormalized")
     suspend fun countByPayee(payeeNormalized: String): Int
 
+    // the rows read from a bank sms, not typed in chat or added by hand: all the time fix may touch
+    @Query("SELECT * FROM transactions WHERE entrySource = 'SMS' AND isManual = 0 AND source != 'CHAT'")
+    suspend fun findSmsRows(): List<TransactionEntity>
+
+    @Query("UPDATE transactions SET occurredAt = :occurredAt WHERE id = :id")
+    suspend fun setOccurredAt(id: Long, occurredAt: Long)
+
     @Insert
     suspend fun insert(transaction: TransactionEntity): Long
 

@@ -83,8 +83,19 @@ internal fun parseBankDateOrNull(text: String?, receivedAt: Long): Long? {
 }
 
 // an unparseable date is not a reason to reject the match; the arrival time stands in for it
-private fun parseBankDate(text: String?, receivedAt: Long): Long =
-    parseBankDateOrNull(text, receivedAt) ?: receivedAt
+private fun parseBankDate(text: String?, receivedAt: Long): Long {
+    val dayStart = parseBankDateOrNull(text, receivedAt) ?: return receivedAt
+    return chooseOccurredAt(dayStart, receivedAt)
+}
+
+// arrival time is the truth; only a bank day 1..N days before it is trusted, as that day's midnight
+internal fun chooseOccurredAt(dayStartMillis: Long, receivedAt: Long): Long {
+    val arrivalDay = Instant.ofEpochMilli(receivedAt).atZone(BANK_ZONE).toLocalDate()
+    val bankDay = Instant.ofEpochMilli(dayStartMillis).atZone(BANK_ZONE).toLocalDate()
+    if (!bankDay.isBefore(arrivalDay)) return receivedAt
+    if (bankDay.isBefore(arrivalDay.minusDays(AppConfig.MAX_BANK_DATE_LAG_DAYS))) return receivedAt
+    return dayStartMillis
+}
 
 // the "Amt Sent" messages write only day and month, so the arrival year finishes them
 private fun completeWithArrivalYear(text: String, receivedAt: Long): Long? {

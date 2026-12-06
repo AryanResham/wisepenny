@@ -10,6 +10,7 @@ private const val KEY_LLM_CALLS_TODAY = "llmCallsToday"
 private const val KEY_LLM_CALLS_DATE = "llmCallsDate"
 private const val KEY_LLM_FALLBACK_COUNT = "llmFallbackCount"
 private const val KEY_NOTICE_RESCAN_VERSION = "noticeRescanVersion"
+private const val KEY_SMS_TIME_FIX_DONE = "smsTimeFixDone"
 private const val KEY_BALANCE_REMINDER_ON = "balanceReminderOn"
 private const val KEY_LAST_BALANCE_REMINDER_MONTH = "lastBalanceReminderMonth"
 
@@ -28,6 +29,12 @@ class AppPrefs(context: Context) {
 
     fun setBackfillDone(done: Boolean) {
         preferences.edit().putBoolean(KEY_BACKFILL_DONE, done).apply()
+    }
+
+    fun isSmsTimeFixDone(): Boolean = preferences.getBoolean(KEY_SMS_TIME_FIX_DONE, false)
+
+    fun setSmsTimeFixDone(done: Boolean) {
+        preferences.edit().putBoolean(KEY_SMS_TIME_FIX_DONE, done).apply()
     }
 
     fun getLlmCallsToday(): Int = preferences.getInt(KEY_LLM_CALLS_TODAY, 0)

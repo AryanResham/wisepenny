@@ -37,6 +37,7 @@ import com.aryan.expensetracker.pipeline.capture.BalanceScan
 import com.aryan.expensetracker.pipeline.capture.BankMessageFilter
 import com.aryan.expensetracker.pipeline.capture.InboxBalanceScan
 import com.aryan.expensetracker.pipeline.capture.InboxReader
+import com.aryan.expensetracker.pipeline.capture.InboxTimeFix
 import com.aryan.expensetracker.pipeline.capture.MessageCapture
 import com.aryan.expensetracker.pipeline.capture.PendingMessageDao
 import com.aryan.expensetracker.pipeline.capture.ProcessedMessageDao
@@ -113,6 +114,9 @@ class AppContainer(context: Context) {
     )
 
     val inboxReader: InboxReader = InboxReader(context.applicationContext, messageCapture, appPrefs)
+
+    // one-time repair of old sms rows saved at midnight; the inbox holds their real arrival time
+    val inboxTimeFix: InboxTimeFix = InboxTimeFix(context.applicationContext, transactionDao, appPrefs)
 
     val llmClient: LlmClient = GeminiClient(httpClient, appPrefs, BuildConfig.GEMINI_API_KEY, json)
 

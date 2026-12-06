@@ -28,6 +28,9 @@ object AppConfig {
     )
     const val BANK_DATE_WITH_YEAR_FORMAT: String = "dd-MM-yyyy"
 
+    // a bank date in the future or further back than this is a typo ("28/12/26" in Dec 2025), so arrival time wins
+    const val MAX_BANK_DATE_LAG_DAYS: Long = 7
+
     const val GEMINI_MODEL: String = "gemini-3.5-flash-lite"
     const val GEMINI_ENDPOINT: String =
         "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
