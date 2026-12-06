@@ -1,6 +1,10 @@
 package com.aryan.expensetracker.core.nav
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -16,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
 
+private val BAR_HEIGHT = 64.dp
+
 private data class TabItem(val route: String, val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
@@ -23,13 +29,18 @@ private val TABS = listOf(
     TabItem(Routes.CHAT, "Chat", LineIcons.Chat),
 )
 
-// the design's two tabs: a soft pill behind the active icon, and no badge on Chat
+// two tabs, a soft pill behind the active icon; 64dp not 80, with the gesture inset padded below the bar, not inside it
 @Composable
 fun AppBottomBar(currentRoute: String, onSelect: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column {
+    Column(modifier = Modifier.background(colors.surface).navigationBarsPadding()) {
         HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
-        NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
+        NavigationBar(
+            modifier = Modifier.height(BAR_HEIGHT),
+            containerColor = colors.surface,
+            tonalElevation = 0.dp,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        ) {
             for (tab in TABS) {
                 val isSelected = tab.route == currentRoute
                 NavigationBarItem(
