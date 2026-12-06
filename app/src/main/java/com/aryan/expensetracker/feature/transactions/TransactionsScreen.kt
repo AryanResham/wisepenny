@@ -35,6 +35,7 @@ import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.formatMonthName
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 
@@ -45,10 +46,15 @@ private data class LogListContent(
     val selectedIds: Set<Long>,
     val emptyMessage: String?,
     val scope: CardScope,
+    val rangeLabel: String?,
 )
 
 // the taps the log can send out of itself, gathered so LogContent stays at three parameters
-private data class LogCallbacks(val onOpen: (TransactionEntity) -> Unit, val onCompareBalances: (YearMonth) -> Unit)
+private data class LogCallbacks(
+    val onOpen: (TransactionEntity) -> Unit,
+    val onCompareBalances: (YearMonth) -> Unit,
+    val onOpenFilters: () -> Unit,
+)
 
 @Composable
 fun TransactionsScreen(onOpenTransaction: (Long) -> Unit, onOpenBalances: (YearMonth) -> Unit) {
@@ -57,6 +63,7 @@ fun TransactionsScreen(onOpenTransaction: (Long) -> Unit, onOpenBalances: (YearM
     val tagEvent by viewModel.tagEvent.collectAsState()
 
     var isBulkSheetOpen by remember { mutableStateOf(false) }
+    var isFilterSheetOpen by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     // the capture mark lives in prefs, so it is re-read each time this screen comes forward
@@ -78,12 +85,14 @@ fun TransactionsScreen(onOpenTransaction: (Long) -> Unit, onOpenBalances: (YearM
             }
         },
     ) { insets ->
-        LogContent(viewModel, Modifier.padding(insets), LogCallbacks({ row -> onOpenTransaction(row.id) }, onOpenBalances))
+        val callbacks = LogCallbacks({ row -> onOpenTransaction(row.id) }, onOpenBalances, { isFilterSheetOpen = true })
+        LogContent(viewModel, Modifier.padding(insets), callbacks)
     }
 
     if (isBulkSheetOpen) {
         BulkSheet(selectedIds.size, viewModel) { isBulkSheetOpen = false }
     }
+    if (isFilterSheetOpen) FilterSheetHost(viewModel) { isFilterSheetOpen = false }
 }
 
 @Composable
@@ -116,19 +125,43 @@ private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, cal
     val visibleRows by viewModel.visibleRows.collectAsState()
     val selectedIds by viewModel.selectedIds.collectAsState()
     val isDatabaseEmpty by viewModel.isDatabaseEmpty.collectAsState()
-    val emptyContext = EmptyContext(query, formatMonthName(summary.month), isDatabaseEmpty, rows.isNotEmpty())
+    val window by viewModel.window.collectAsState()
+    val sheetFilters by viewModel.sheetFilters.collectAsState()
+    val rangeLabel = window.customRange?.let { formatRangeLabel(it) }
+    val isFiltered = hasSheetFilters(sheetFilters, window)
+    val emptyContext = EmptyContext(
+        query,
+        rangeLabel ?: formatMonthName(summary.month),
+        isDatabaseEmpty,
+        rows.isNotEmpty() || isFiltered,
+    )
     val emptyMessage = if (visibleRows.isEmpty()) describeEmptyLog(emptyContext) else null
 
     Column(modifier = modifier.fillMaxSize()) {
-        LogHeader(summary, viewModel::changeMonth)
-        SearchField(query, viewModel::setQuery)
+        LogHeader(summary, rangeLabel, viewModel::changeMonth)
+        LogSearchRow(query, isFiltered, SearchRowActions(viewModel::setQuery, callbacks.onOpenFilters))
         QuickFilterChips(filter, untaggedCount, hasCash, viewModel::setFilter)
         LogList(
-            content = LogListContent(summary, visibleRows, selectedIds, emptyMessage, CardScope(filter, hasCash)),
+            content = LogListContent(summary, visibleRows, selectedIds, emptyMessage, CardScope(filter, hasCash), rangeLabel),
             callbacks = DayCardCallbacks(callbacks.onOpen, viewModel::toggleSelection, viewModel::startSelection),
             onCompareBalances = callbacks.onCompareBalances,
         )
     }
+}
+
+// seeds the draft from what is applied now; a fresh draft each time the sheet opens
+@Composable
+private fun FilterSheetHost(viewModel: TransactionsViewModel, onClose: () -> Unit) {
+    val window by viewModel.window.collectAsState()
+    val sheetFilters by viewModel.sheetFilters.collectAsState()
+    FiltersSheet(
+        initial = formFromState(window, sheetFilters, LocalDate.now()),
+        onApply = { applied ->
+            viewModel.applyFilters(applied)
+            onClose()
+        },
+        onDismiss = onClose,
+    )
 }
 
 // every tag write offers its own way back, and the offer expires with the snackbar
@@ -176,7 +209,11 @@ private fun LogList(content: LogListContent, callbacks: DayCardCallbacks, onComp
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item(key = "spending") { SpendingCard(content.summary, content.scope) { onCompareBalances(content.summary.month) } }
+        item(key = "spending") {
+            SpendingCard(SpendingCardContent(content.summary, content.scope, content.rangeLabel)) {
+                onCompareBalances(content.summary.month)
+            }
+        }
         val emptyMessage = content.emptyMessage
         if (emptyMessage != null) {
             item(key = "empty") { EmptyMessage(emptyMessage) }

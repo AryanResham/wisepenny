@@ -18,12 +18,35 @@ interface TransactionDao {
     )
     fun observeBetween(from: Long, to: Long): Flow<List<TransactionEntity>>
 
-    // LIKE is case-insensitive for ascii; the caller escapes its own % and _ with a backslash first
+    // the Log list: every sheet filter in one sqlite query; a null scalar or an "off" flag means no constraint
     @Query(
-        "SELECT * FROM transactions WHERE payeeRaw LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR description LIKE '%' || :query || '%' ESCAPE '\\' ORDER BY occurredAt DESC"
+        "SELECT * FROM transactions WHERE " +
+            "(:fromMillis IS NULL OR occurredAt >= :fromMillis) " +
+            "AND (:toMillis IS NULL OR occurredAt < :toMillis) " +
+            "AND (:search IS NULL OR payeeRaw LIKE '%' || :search || '%' ESCAPE '\\' " +
+            "OR description LIKE '%' || :search || '%' ESCAPE '\\') " +
+            "AND (:type IS NULL OR type = :type) " +
+            "AND (:isTagFilterOff = 1 OR tag IN (:tags) " +
+            "OR (:includeUntagged = 1 AND tag IS NULL AND type != 'TRANSFER')) " +
+            "AND (:minPaise IS NULL OR amountPaise >= :minPaise) " +
+            "AND (:maxPaise IS NULL OR amountPaise <= :maxPaise) " +
+            "AND (:isMethodFilterOff = 1 OR (CASE WHEN type = 'TRANSFER' THEN NULL " +
+            "WHEN entrySource = 'CASH' THEN 'Cash' ELSE method END) IN (:methods)) " +
+            "ORDER BY occurredAt DESC"
     )
-    fun observeSearch(query: String): Flow<List<TransactionEntity>>
+    fun observeLog(
+        fromMillis: Long?,
+        toMillis: Long?,
+        search: String?,
+        type: String?,
+        tags: List<String>,
+        isTagFilterOff: Boolean,
+        includeUntagged: Boolean,
+        minPaise: Long?,
+        maxPaise: Long?,
+        methods: List<String>,
+        isMethodFilterOff: Boolean,
+    ): Flow<List<TransactionEntity>>
 
     // transfers move money between bank and wallet, so the model never sees them as spending
     @Query(

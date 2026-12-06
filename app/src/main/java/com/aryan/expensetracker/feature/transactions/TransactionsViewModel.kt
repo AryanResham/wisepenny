@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.aryan.expensetracker.core.db.entity.PayeeRuleEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.feature.common.MonthSummary
-import com.aryan.expensetracker.feature.common.monthStartMillis
 import com.aryan.expensetracker.feature.common.sumBankSpentPaise
 import com.aryan.expensetracker.feature.common.sumCashSpentPaise
 import com.aryan.expensetracker.feature.common.sumReceivedPaise
@@ -14,7 +13,9 @@ import com.aryan.expensetracker.feature.common.sumSpentPaise
 import com.aryan.expensetracker.pipeline.capture.PendingMessageDao
 import com.aryan.expensetracker.pipeline.tagging.PayeeRuleDao
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,9 +27,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private const val TAG = "TransactionsViewModel"
-
-// the character the search query's own wildcards are escaped with, matching the DAO's ESCAPE clause
-private const val LIKE_ESCAPE = "\\"
 
 // what a tag write replaced, held in memory so undo costs no table and dies with the screen
 private data class TagUndo(
@@ -55,6 +53,15 @@ class TransactionsViewModel(
 
     private val monthState = MutableStateFlow(YearMonth.now())
 
+    private val customRangeState = MutableStateFlow<DayRange?>(null)
+
+    // the month or the custom range the Log covers; the card, the count and the list all read this
+    val window: StateFlow<LogWindow> = combine(monthState, customRangeState) { month, range -> LogWindow(month, range) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LogWindow(YearMonth.now(), null))
+
+    private val sheetFiltersState = MutableStateFlow(NO_SHEET_FILTERS)
+    val sheetFilters: StateFlow<SheetFilters> = sheetFiltersState.asStateFlow()
+
     private val queryState = MutableStateFlow("")
     val query: StateFlow<String> = queryState.asStateFlow()
 
@@ -69,20 +76,19 @@ class TransactionsViewModel(
     private var pendingUndo: TagUndo? = null
     private var tagEventCount = 0L
 
-    private val monthRows: StateFlow<List<TransactionEntity>> = monthState
-        .flatMapLatest { month ->
-            transactionDao.observeBetween(
-                monthStartMillis(month),
-                monthStartMillis(month.plusMonths(1)),
-            )
+    // the card and the untagged count read the whole window, never the filtered list
+    private val monthRows: StateFlow<List<TransactionEntity>> = window
+        .flatMapLatest { shownWindow ->
+            val bounds = windowBounds(shownWindow, ZoneId.systemDefault())
+            transactionDao.observeBetween(bounds.fromMillis, bounds.toMillis)
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // a search ignores the month on purpose: the user is hunting for one row, not browsing a window
-    val rows: StateFlow<List<TransactionEntity>> = queryState
-        .flatMapLatest { text ->
-            if (text.isBlank()) monthRows else transactionDao.observeSearch(escapeForLike(text.trim()))
-        }
+    // window, search and sheet go to sqlite as one query; a search still ignores a month window
+    val rows: StateFlow<List<TransactionEntity>> = combine(window, queryState, sheetFiltersState) { shownWindow, text, filters ->
+        buildLogQuery(LogQueryInput(shownWindow, text, filters), ZoneId.systemDefault())
+    }
+        .flatMapLatest { query -> observeLog(query) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     // flips true the moment chat writes a first cash entry, which unhides the cash scope
@@ -99,19 +105,20 @@ class TransactionsViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     // counted from the month rows already observed, so it costs no query; null away from the current month
-    val untaggedCount: StateFlow<Int?> = combine(monthState, monthRows) { month, shownMonthRows ->
-        countUntaggedThisMonth(shownMonthRows, month, YearMonth.now())
+    val untaggedCount: StateFlow<Int?> = combine(window, monthRows) { shownWindow, shownMonthRows ->
+        if (shownWindow.customRange != null) null
+        else countUntaggedThisMonth(shownMonthRows, shownWindow.month, YearMonth.now())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // the header keeps reporting the month even while the list below shows search hits
     val summary: StateFlow<MonthSummary> = combine(
-        monthState,
+        window,
         monthRows,
         pendingMessageDao.observeCount(),
         lastSeenSmsAtState,
-    ) { month, rows, pendingCount, lastSeenSmsAt ->
+    ) { shownWindow, rows, pendingCount, lastSeenSmsAt ->
         MonthSummary(
-            month = month,
+            month = shownWindow.month,
             spentPaise = sumSpentPaise(rows),
             receivedPaise = sumReceivedPaise(rows),
             lastSmsAt = lastSeenSmsAt,
@@ -145,9 +152,11 @@ class TransactionsViewModel(
         monthState.value = monthState.value.plusMonths(step.toLong())
     }
 
-    // the month's untagged rows and nothing else: search cleared so the list is the month, chip on, selection dropped
+    // the month's untagged rows and nothing else: range and sheet cleared, search cleared, chip on, selection dropped
     fun showUntagged(month: YearMonth) {
         monthState.value = month
+        customRangeState.value = null
+        sheetFiltersState.value = NO_SHEET_FILTERS
         queryState.value = ""
         filterState.value = LogFilter.UNTAGGED
         selectedIdsState.value = emptySet()
@@ -160,6 +169,15 @@ class TransactionsViewModel(
     // a new chip clears the selection, so rows the chip just hid can never be bulk-tagged by accident
     fun setFilter(filter: LogFilter) {
         filterState.value = filter
+        selectedIdsState.value = emptySet()
+    }
+
+    // Apply moves the window and swaps the narrowing in one step; like a chip, it clears the selection
+    fun applyFilters(applied: AppliedFilters) {
+        val month = applied.month
+        if (month != null) monthState.value = month
+        customRangeState.value = applied.customRange
+        sheetFiltersState.value = applied.filters
         selectedIdsState.value = emptySet()
     }
 
@@ -240,9 +258,10 @@ class TransactionsViewModel(
         tagEventState.value = TagEvent(tagEventCount, message)
     }
 
-    // LIKE reads % and _ as wildcards, so a typed one is escaped and matched as the character it is
-    private fun escapeForLike(text: String): String = text
-        .replace(LIKE_ESCAPE, LIKE_ESCAPE + LIKE_ESCAPE)
-        .replace("%", LIKE_ESCAPE + "%")
-        .replace("_", LIKE_ESCAPE + "_")
+    // Room cannot take a data class, so the query is spread into observeLog's parameters here and only here
+    private fun observeLog(query: LogQuery): Flow<List<TransactionEntity>> = transactionDao.observeLog(
+        query.fromMillis, query.toMillis, query.search, query.type,
+        query.tags, query.isTagFilterOff, query.includeUntagged,
+        query.minPaise, query.maxPaise, query.methods, query.isMethodFilterOff,
+    )
 }

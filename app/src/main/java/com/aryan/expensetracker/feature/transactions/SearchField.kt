@@ -26,7 +26,7 @@ import com.aryan.expensetracker.core.ui.theme.LineIcons
 
 // a 48dp box per the design; OutlinedTextField cannot be made this short without fighting it
 @Composable
-fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(14.dp)
     val colors = MaterialTheme.colorScheme
     BasicTextField(
@@ -35,10 +35,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit) {
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
         cursorBrush = SolidColor(colors.primary),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp)
-            .semantics { contentDescription = "Search transactions" },
+        modifier = modifier.semantics { contentDescription = "Search transactions" },
         decorationBox = { innerField ->
             Row(
                 modifier = Modifier

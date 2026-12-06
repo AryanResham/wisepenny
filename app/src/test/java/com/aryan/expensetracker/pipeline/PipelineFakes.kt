@@ -6,7 +6,9 @@ import com.aryan.expensetracker.core.db.entity.PendingMessageEntity
 import com.aryan.expensetracker.core.db.entity.ProcessedMessageEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.result.AppResult
+import com.aryan.expensetracker.feature.transactions.LogQuery
 import com.aryan.expensetracker.feature.transactions.TransactionDao
+import com.aryan.expensetracker.feature.transactions.paidViaOf
 import com.aryan.expensetracker.pipeline.capture.PendingMessageDao
 import com.aryan.expensetracker.pipeline.capture.ProcessedMessageDao
 import com.aryan.expensetracker.pipeline.tagging.PayeeRuleDao
@@ -44,8 +46,51 @@ class FakeTransactionDao : TransactionDao {
     override fun observeBetween(from: Long, to: Long): Flow<List<TransactionEntity>> =
         flowOf(rows.filter { it.occurredAt >= from && it.occurredAt < to })
 
-    override fun observeSearch(query: String): Flow<List<TransactionEntity>> =
-        flowOf(rows.filter { likeMatches(it, query) })
+    // mirrors observeLog clause by clause; tests prove these semantics, the build proves the SQL compiles
+    override fun observeLog(
+        fromMillis: Long?,
+        toMillis: Long?,
+        search: String?,
+        type: String?,
+        tags: List<String>,
+        isTagFilterOff: Boolean,
+        includeUntagged: Boolean,
+        minPaise: Long?,
+        maxPaise: Long?,
+        methods: List<String>,
+        isMethodFilterOff: Boolean,
+    ): Flow<List<TransactionEntity>> {
+        val query = LogQuery(
+            fromMillis, toMillis, search, type, tags, isTagFilterOff,
+            includeUntagged, minPaise, maxPaise, methods, isMethodFilterOff,
+        )
+        return flowOf(rows.filter { keepsForLog(it, query) }.sortedByDescending { it.occurredAt })
+    }
+
+    // locals, not query.x, because a smart cast on another compilation's public property is refused
+    private fun keepsForLog(row: TransactionEntity, query: LogQuery): Boolean {
+        val from = query.fromMillis
+        val to = query.toMillis
+        val search = query.search
+        val min = query.minPaise
+        val max = query.maxPaise
+        val method = paidViaOf(row)
+        if (from != null && row.occurredAt < from) return false
+        if (to != null && row.occurredAt >= to) return false
+        if (search != null && !likeMatches(row, search)) return false
+        if (query.type != null && row.type != query.type) return false
+        if (!query.isTagFilterOff && !matchesTags(row, query)) return false
+        if (min != null && row.amountPaise < min) return false
+        if (max != null && row.amountPaise > max) return false
+        if (!query.isMethodFilterOff && (method == null || !query.methods.contains(method))) return false
+        return true
+    }
+
+    private fun matchesTags(row: TransactionEntity, query: LogQuery): Boolean {
+        val tag = row.tag
+        if (tag != null) return query.tags.contains(tag)
+        return query.includeUntagged && row.type != AppConfig.TYPE_TRANSFER
+    }
 
     override fun observeById(id: Long): Flow<TransactionEntity?> = flowOf(rows.firstOrNull { it.id == id })
 

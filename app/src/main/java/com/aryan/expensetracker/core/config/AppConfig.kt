@@ -193,6 +193,9 @@ object AppConfig {
     // the hairline above the spending card's compare row: white at 18%, as in the design
     const val CARD_DIVIDER_ALPHA: Float = 0.18f
 
+    // the filters sheet dims the log with the text colour at this alpha, as the design's rgba(38,48,34,.45)
+    const val SHEET_SCRIM_ALPHA: Float = 0.45f
+
     // greyed-out icon buttons (the month arrows) keep the design's 38% content alpha
     const val DISABLED_CONTENT_ALPHA: Float = 0.38f
 

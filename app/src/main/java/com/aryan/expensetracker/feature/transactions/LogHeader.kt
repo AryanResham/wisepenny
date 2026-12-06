@@ -19,7 +19,7 @@ import java.time.YearMonth
 
 // the fixed top: title, which month, the month arrows, and under them whether capture is alive
 @Composable
-fun LogHeader(summary: MonthSummary, onMonthChange: (Int) -> Unit) {
+fun LogHeader(summary: MonthSummary, rangeLabel: String?, onMonthChange: (Int) -> Unit) {
     Column {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp),
@@ -27,11 +27,14 @@ fun LogHeader(summary: MonthSummary, onMonthChange: (Int) -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Transactions", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(formatMonth(summary.month), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(rangeLabel ?: formatMonth(summary.month), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                MonthButton(step = -1, isEnabled = true, onMonthChange = onMonthChange)
-                MonthButton(step = 1, isEnabled = summary.month < YearMonth.now(), onMonthChange = onMonthChange)
+            // a custom range has no previous or next, so its arrows are hidden, not disabled
+            if (rangeLabel == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MonthButton(step = -1, isEnabled = true, onMonthChange = onMonthChange)
+                    MonthButton(step = 1, isEnabled = summary.month < YearMonth.now(), onMonthChange = onMonthChange)
+                }
             }
         }
         Text(

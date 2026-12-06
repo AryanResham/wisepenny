@@ -38,21 +38,28 @@ import com.aryan.expensetracker.feature.common.tabularStyle
 // which chip is active and whether cash exists, so the card can name its scope and show the cash column
 data class CardScope(val filter: LogFilter, val hasCash: Boolean)
 
-// the month's spend at a glance; it always covers the whole month, whatever chip or search is active
+// everything the card draws; rangeLabel is set only while a custom date range replaces the month
+data class SpendingCardContent(val summary: MonthSummary, val scope: CardScope, val rangeLabel: String?)
+
+// the window's spend at a glance: the month or a custom range, whatever chip, search or sheet filter is on
 @Composable
-fun SpendingCard(summary: MonthSummary, scope: CardScope, onCompare: () -> Unit) {
+fun SpendingCard(content: SpendingCardContent, onCompare: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val summary = content.summary
+    val scope = content.scope
+    val rangeLabel = content.rangeLabel
+    val title = if (rangeLabel != null) "Spent $rangeLabel" else "Spent in ${formatMonthName(summary.month)}"
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(colors.primary)
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 6.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = if (rangeLabel == null) 6.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Spent in ${formatMonthName(summary.month)}",
+                text = title,
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                 color = colors.primaryContainer,
             )
@@ -70,7 +77,8 @@ fun SpendingCard(summary: MonthSummary, scope: CardScope, onCompare: () -> Unit)
             // without cash the third slot stays empty, so columns keep the design's widths
             if (!scope.hasCash) Spacer(modifier = Modifier.weight(1f))
         }
-        CompareRow(onCompare)
+        // balances are per month, so a custom range has no compare row
+        if (rangeLabel == null) CompareRow(onCompare)
     }
 }
 
