@@ -36,7 +36,7 @@ fun RowAvatar(row: TransactionEntity, selection: RowSelection) {
         Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)
     }
     Box(modifier = circle, contentAlignment = Alignment.Center) {
-        Icon(avatarIconOf(row), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Icon(avatarIconOf(row), contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(20.dp))
     }
 }
 

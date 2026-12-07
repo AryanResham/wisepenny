@@ -99,7 +99,7 @@ private fun EditTopBar(actions: EditActions) {
             modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = actions.onCancel).padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Cancel", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.primary)
+            Text("Cancel", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = LocalExtraColors.current.greenText)
         }
         Text(
             text = "Edit transaction",

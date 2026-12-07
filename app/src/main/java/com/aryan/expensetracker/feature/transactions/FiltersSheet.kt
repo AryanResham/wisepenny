@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.result.AppResult
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 import java.time.LocalDate
 
 private val FROM_FIELD = FieldSpec("From", "1 Dec 2026", KeyboardType.Text)
@@ -58,7 +59,7 @@ fun FiltersSheet(initial: FilterForm, onApply: (AppliedFilters) -> Unit, onDismi
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
-        scrimColor = MaterialTheme.colorScheme.onSurface.copy(alpha = AppConfig.SHEET_SCRIM_ALPHA),
+        scrimColor = LocalExtraColors.current.scrim,
         dragHandle = { SheetHandle() },
     ) {
         Column(modifier = Modifier.imePadding()) {
@@ -97,7 +98,7 @@ private fun SheetHeader(onClose: () -> Unit, onReset: () -> Unit) {
             modifier = Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(LineIcons.Close, contentDescription = "Close filters", tint = colors.primary, modifier = Modifier.size(20.dp))
+            Icon(LineIcons.Close, contentDescription = "Close filters", tint = LocalExtraColors.current.greenText, modifier = Modifier.size(20.dp))
         }
         Text(
             text = "Filters",
@@ -110,7 +111,7 @@ private fun SheetHeader(onClose: () -> Unit, onReset: () -> Unit) {
             modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onReset).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Reset", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.primary)
+            Text("Reset", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = LocalExtraColors.current.greenText)
         }
     }
 }

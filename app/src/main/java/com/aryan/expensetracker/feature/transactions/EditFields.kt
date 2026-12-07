@@ -99,7 +99,7 @@ private fun BoxField(value: String, onChange: (String) -> Unit, look: BoxLook) {
         onValueChange = onChange,
         singleLine = true,
         textStyle = look.textStyle.copy(color = colors.onSurface),
-        cursorBrush = SolidColor(colors.primary),
+        cursorBrush = SolidColor(LocalExtraColors.current.greenText),
         keyboardOptions = look.keyboardOptions,
         modifier = Modifier.fillMaxWidth(),
         decorationBox = { innerField ->
@@ -139,7 +139,7 @@ private fun RowScope.Segment(label: String, isSelected: Boolean, onClick: () -> 
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
     val base = Modifier.weight(1f).heightIn(min = 40.dp)
-    val look = if (isSelected) base.shadow(1.dp, shape).background(colors.surface, shape) else base.clip(shape)
+    val look = if (isSelected) base.shadow(1.dp, shape).background(LocalExtraColors.current.selectedSegment, shape) else base.clip(shape)
     val style = MaterialTheme.typography.labelLarge
     Box(
         modifier = look.selectable(selected = isSelected, role = Role.Tab, onClick = onClick),
@@ -148,7 +148,7 @@ private fun RowScope.Segment(label: String, isSelected: Boolean, onClick: () -> 
         Text(
             text = label,
             style = if (isSelected) style.copy(fontWeight = FontWeight.SemiBold) else style,
-            color = if (isSelected) colors.onSurface else colors.primary,
+            color = if (isSelected) colors.onSurface else LocalExtraColors.current.greenText,
         )
     }
 }

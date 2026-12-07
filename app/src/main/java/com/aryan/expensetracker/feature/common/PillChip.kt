@@ -14,13 +14,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 // one chip shape for quick filters and the tag picker: filled green when picked, outlined when not
 @Composable
 fun PillChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val container = if (isSelected) colors.primary else colors.surface
-    val content = if (isSelected) colors.onPrimary else colors.primary
+    val content = if (isSelected) colors.onPrimary else LocalExtraColors.current.greenText
     val borderColor = if (isSelected) colors.primary else colors.outline
     Box(
         modifier = Modifier

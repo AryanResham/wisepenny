@@ -31,6 +31,7 @@ import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.money.formatRupees
 import com.aryan.expensetracker.core.money.formatTypedRupees
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 import com.aryan.expensetracker.feature.common.MonthSummary
 import com.aryan.expensetracker.feature.common.formatMonthName
 import com.aryan.expensetracker.feature.common.tabularStyle
@@ -53,7 +54,7 @@ fun SpendingCard(content: SpendingCardContent, onCompare: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(colors.primary)
+            .background(LocalExtraColors.current.heroFill)
             .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = if (rangeLabel == null) 6.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -61,14 +62,14 @@ fun SpendingCard(content: SpendingCardContent, onCompare: () -> Unit) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = colors.primaryContainer,
+                color = LocalExtraColors.current.onHeroSecondary,
             )
             if (scope.hasCash) ScopePill(scopeLabelOf(scope.filter))
         }
         Text(
             text = formatRupees(scopedSpentPaise(summary, scope.filter)),
             style = tabularStyle(MaterialTheme.typography.displaySmall),
-            color = colors.onPrimary,
+            color = LocalExtraColors.current.onHero,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CardFigure("Bank", formatRupees(summary.bankSpentPaise), Modifier.weight(1f))
@@ -87,18 +88,18 @@ fun SpendingCard(content: SpendingCardContent, onCompare: () -> Unit) {
 private fun CompareRow(onCompare: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column {
-        HorizontalDivider(thickness = 1.dp, color = colors.onPrimary.copy(alpha = AppConfig.CARD_DIVIDER_ALPHA))
+        HorizontalDivider(thickness = 1.dp, color = LocalExtraColors.current.overlay.copy(alpha = AppConfig.CARD_DIVIDER_ALPHA))
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onCompare),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = compareLabel(colors.primaryContainer),
+                text = compareLabel(LocalExtraColors.current.onHeroSecondary),
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = colors.onPrimary,
+                color = LocalExtraColors.current.onHero,
             )
-            Icon(LineIcons.ChevronRight, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
+            Icon(LineIcons.ChevronRight, contentDescription = null, tint = LocalExtraColors.current.onHero, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -115,10 +116,10 @@ private fun ScopePill(label: String) {
     Text(
         text = label,
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.onPrimary,
+        color = LocalExtraColors.current.onHero,
         modifier = Modifier
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = AppConfig.SCOPE_PILL_ALPHA))
+            .background(LocalExtraColors.current.overlay.copy(alpha = AppConfig.SCOPE_PILL_ALPHA))
             .padding(horizontal = 9.dp, vertical = 3.dp),
     )
 }
@@ -126,8 +127,8 @@ private fun ScopePill(label: String) {
 @Composable
 private fun CardFigure(label: String, value: String, modifier: Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primaryContainer)
-        Text(value, style = tabularStyle(MaterialTheme.typography.titleSmall), color = MaterialTheme.colorScheme.onPrimary, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = LocalExtraColors.current.onHeroSecondary)
+        Text(value, style = tabularStyle(MaterialTheme.typography.titleSmall), color = LocalExtraColors.current.onHero, maxLines = 1)
     }
 }
 

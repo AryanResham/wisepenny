@@ -57,7 +57,7 @@ fun BalanceInput(label: String, field: BalanceField, onChange: (String) -> Unit)
                 textStyle = textStyle,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                cursorBrush = SolidColor(colors.primary),
+                cursorBrush = SolidColor(LocalExtraColors.current.greenText),
             )
         }
     }

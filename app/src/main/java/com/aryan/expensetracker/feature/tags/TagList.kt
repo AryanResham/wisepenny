@@ -78,7 +78,7 @@ private fun TagRowItem(view: TagRowView, onToggle: (String) -> Unit) {
             Icon(
                 imageVector = if (view.isExpanded) LineIcons.ChevronUp else LineIcons.ChevronDown,
                 contentDescription = null,
-                tint = colors.primary,
+                tint = LocalExtraColors.current.greenText,
                 modifier = Modifier.size(18.dp),
             )
         }

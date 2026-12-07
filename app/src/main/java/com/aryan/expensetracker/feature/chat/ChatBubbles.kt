@@ -54,7 +54,7 @@ fun DaySeparatorPill(label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.primary,
+            color = LocalExtraColors.current.greenText,
             modifier = Modifier
                 .padding(vertical = 6.dp)
                 .clip(CircleShape)
@@ -96,7 +96,7 @@ fun UserNoteBubble(line: ChatLine.UserNote, onReply: (Long) -> Unit) {
                     Text(
                         text = line.timeLabel,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = LocalExtraColors.current.onBubbleSecondary,
                         modifier = Modifier.align(Alignment.End),
                     )
                 }
@@ -112,7 +112,7 @@ private fun QuoteBlock(quote: String) {
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = AppConfig.QUOTE_FILL_ALPHA))
+            .background(LocalExtraColors.current.overlay.copy(alpha = AppConfig.QUOTE_FILL_ALPHA))
             .drawBehind { drawRect(color = barColor, size = Size(3.dp.toPx(), size.height)) }
             .padding(start = 13.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -120,12 +120,12 @@ private fun QuoteBlock(quote: String) {
         Text(
             text = "Replying to your note",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = LocalExtraColors.current.onBubbleSecondary,
         )
         Text(
             text = quote,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = LocalExtraColors.current.onBubbleSecondary,
         )
     }
 }
@@ -204,8 +204,8 @@ private fun ReplyUndoButton(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(LineIcons.Undo, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-        Text(text = "Undo", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Icon(LineIcons.Undo, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(15.dp))
+        Text(text = "Undo", style = MaterialTheme.typography.labelMedium, color = LocalExtraColors.current.greenText)
     }
 }
 

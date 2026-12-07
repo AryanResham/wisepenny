@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 import com.aryan.expensetracker.feature.common.tabularStyle
 
 // markup lines 43-60: the green card; the untagged line is hidden when there is nothing untagged
@@ -37,29 +38,29 @@ fun OverviewCard(summary: TagSummary, mode: TagMode, onTagThem: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(colors.primary)
+            .background(LocalExtraColors.current.heroFill)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(overviewLabel(mode), style = typography.bodySmall, color = colors.primaryContainer)
+        Text(overviewLabel(mode), style = typography.bodySmall, color = LocalExtraColors.current.onHeroSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text = formatModeAmount(summary.taggedPaise, mode),
                 style = tabularStyle(typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.64).sp)),
-                color = colors.onPrimary,
+                color = LocalExtraColors.current.onHero,
                 modifier = Modifier.alignByBaseline(),
             )
             Text(
                 text = entryCountLabel(summary.taggedCount),
                 style = typography.bodySmall,
-                color = colors.primaryContainer,
+                color = LocalExtraColors.current.onHeroSecondary,
                 modifier = Modifier.alignByBaseline(),
             )
         }
-        val track = colors.onPrimary.copy(alpha = AppConfig.OVERVIEW_BAR_TRACK_ALPHA)
+        val track = LocalExtraColors.current.overlay.copy(alpha = AppConfig.OVERVIEW_BAR_TRACK_ALPHA)
         ShareBar(
             percent = percent,
-            style = BarStyle(8.dp, track, colors.primaryContainer),
+            style = BarStyle(8.dp, track, LocalExtraColors.current.onHeroSecondary),
             modifier = Modifier.semantics { contentDescription = taggedBarDescription(percent, mode) },
         )
         if (summary.untaggedCount > 0) UntaggedLink(summary, onTagThem)
@@ -73,10 +74,10 @@ private fun UntaggedLink(summary: TagSummary, onTagThem: () -> Unit) {
         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onTagThem),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(untaggedLine(summary), style = MaterialTheme.typography.bodySmall, color = colors.onPrimary, modifier = Modifier.weight(1f))
+        Text(untaggedLine(summary), style = MaterialTheme.typography.bodySmall, color = LocalExtraColors.current.onHero, modifier = Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tag them", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = colors.onPrimary)
-            Icon(LineIcons.ChevronRight, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(14.dp))
+            Text("Tag them", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = LocalExtraColors.current.onHero)
+            Icon(LineIcons.ChevronRight, contentDescription = null, tint = LocalExtraColors.current.onHero, modifier = Modifier.size(14.dp))
         }
     }
 }

@@ -43,10 +43,10 @@ fun ReminderRow(isOn: Boolean, onToggle: (Boolean) -> Unit) {
             onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = colors.primary,
-                checkedThumbColor = colors.surface,
+                checkedThumbColor = LocalExtraColors.current.toggleKnob,
                 checkedBorderColor = colors.primary,
                 uncheckedTrackColor = trackOff,
-                uncheckedThumbColor = colors.surface,
+                uncheckedThumbColor = LocalExtraColors.current.toggleKnob,
                 uncheckedBorderColor = trackOff,
             ),
         )

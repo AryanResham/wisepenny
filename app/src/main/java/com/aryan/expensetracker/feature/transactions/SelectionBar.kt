@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 // only exists in selection mode; the X leaves it, and so does back
 @Composable
@@ -31,7 +32,7 @@ fun SelectionBar(selectedCount: Int, onTag: () -> Unit, onCancel: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onCancel) {
-                Icon(Icons.Default.Close, contentDescription = "Exit selection", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.Close, contentDescription = "Exit selection", tint = LocalExtraColors.current.greenText)
             }
             Text(
                 text = "$selectedCount selected",

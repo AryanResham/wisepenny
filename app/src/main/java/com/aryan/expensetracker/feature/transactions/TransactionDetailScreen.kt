@@ -81,7 +81,7 @@ private fun DeleteDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
             TextButton(onClick = onConfirm) { Text("Delete", color = LocalExtraColors.current.danger) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Keep", color = MaterialTheme.colorScheme.primary) }
+            TextButton(onClick = onDismiss) { Text("Keep", color = LocalExtraColors.current.greenText) }
         },
     )
 }

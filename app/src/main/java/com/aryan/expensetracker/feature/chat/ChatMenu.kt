@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 // one entry in the chat header's three-dots menu; a screen reachable from chat is one of these
 data class ChatMenuItem(val label: String, val onClick: () -> Unit)
@@ -40,7 +41,7 @@ fun ChatMenu(items: List<ChatMenuItem>) {
                 .semantics { contentDescription = "More" },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(LineIcons.MoreDots, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Icon(LineIcons.MoreDots, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(22.dp))
         }
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             for (item in items) {

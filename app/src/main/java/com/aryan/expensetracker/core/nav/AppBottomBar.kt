@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 private val BAR_HEIGHT = 64.dp
 
@@ -56,7 +57,7 @@ fun AppBottomBar(currentRoute: String, onSelect: (String) -> Unit) {
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = colors.primary,
+                        selectedIconColor = LocalExtraColors.current.greenText,
                         selectedTextColor = colors.onSurface,
                         indicatorColor = colors.secondaryContainer,
                         unselectedIconColor = colors.onSurfaceVariant,

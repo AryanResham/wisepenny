@@ -93,7 +93,7 @@ private fun CardHead(card: NoteCard) {
             modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(LineIcons.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            Icon(LineIcons.Link, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(16.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(text = card.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp))
@@ -143,7 +143,7 @@ private fun ItemRow(line: NoteItemLine, onOpen: (Long) -> Unit) {
         Text(
             text = line.tagLabel,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary,
+            color = LocalExtraColors.current.greenText,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -232,7 +232,7 @@ private fun ChoicePill(choice: AskChoice, onClick: () -> Unit) {
         Text(
             text = choice.label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (choice.isPrimary) scheme.onPrimary else scheme.primary,
+            color = if (choice.isPrimary) scheme.onPrimary else LocalExtraColors.current.greenText,
         )
     }
 }
@@ -251,11 +251,11 @@ private fun CardFooter(card: NoteCard, actions: NoteCardActions) {
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(LineIcons.Undo, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+        Icon(LineIcons.Undo, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(15.dp))
         Text(
             text = if (card.isUndone) "Restore" else "Undo",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = LocalExtraColors.current.greenText,
         )
     }
 }

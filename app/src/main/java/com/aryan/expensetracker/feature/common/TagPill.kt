@@ -39,7 +39,7 @@ fun UntaggedPill() {
     Text(
         text = "Untagged",
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-        color = MaterialTheme.colorScheme.primary,
+        color = LocalExtraColors.current.greenText,
         maxLines = 1,
         modifier = Modifier
             .dashedOutline(LocalExtraColors.current.accentStrong)

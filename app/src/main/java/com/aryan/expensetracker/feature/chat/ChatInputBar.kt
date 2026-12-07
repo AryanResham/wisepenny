@@ -140,7 +140,7 @@ private fun InputRow(state: InputState, actions: InputActions) {
             onValueChange = actions.onDraftChange,
             enabled = state.isEnabled,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-            cursorBrush = SolidColor(scheme.primary),
+            cursorBrush = SolidColor(LocalExtraColors.current.greenText),
             maxLines = AppConfig.CHAT_INPUT_MAX_LINES,
             modifier = Modifier
                 .weight(1f)
@@ -154,7 +154,7 @@ private fun InputRow(state: InputState, actions: InputActions) {
                         Text(
                             text = INPUT_PLACEHOLDER,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = scheme.onSurfaceVariant,
+                            color = LocalExtraColors.current.placeholder,
                         )
                     }
                     innerField()

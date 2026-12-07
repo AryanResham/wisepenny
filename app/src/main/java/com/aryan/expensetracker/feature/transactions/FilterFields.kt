@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 // opening the sheet on an older month highlights no date segment
 const val NO_SEGMENT_PICKED: Int = -1
@@ -72,7 +73,7 @@ private fun RowScope.FilterSegment(label: String, isSelected: Boolean, onClick: 
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
     val base = Modifier.weight(1f).heightIn(min = 40.dp)
-    val look = if (isSelected) base.shadow(1.dp, shape).background(colors.surface, shape) else base.clip(shape)
+    val look = if (isSelected) base.shadow(1.dp, shape).background(LocalExtraColors.current.selectedSegment, shape) else base.clip(shape)
     val style = MaterialTheme.typography.labelLarge
     Box(
         modifier = look.selectable(selected = isSelected, role = Role.Tab, onClick = onClick),
@@ -81,7 +82,7 @@ private fun RowScope.FilterSegment(label: String, isSelected: Boolean, onClick: 
         Text(
             text = label,
             style = if (isSelected) style.copy(fontWeight = FontWeight.SemiBold) else style,
-            color = if (isSelected) colors.onSurface else colors.primary,
+            color = if (isSelected) colors.onSurface else LocalExtraColors.current.greenText,
         )
     }
 }
@@ -106,7 +107,7 @@ private fun FilterCheckPill(label: String, isPicked: Boolean, onToggle: () -> Un
     val colors = MaterialTheme.colorScheme
     val fill = if (isPicked) colors.primary else colors.surface
     val borderColor = if (isPicked) colors.primary else colors.outline
-    val contentColor = if (isPicked) colors.onPrimary else colors.primary
+    val contentColor = if (isPicked) colors.onPrimary else LocalExtraColors.current.greenText
     Row(
         modifier = Modifier
             .heightIn(min = 44.dp)
@@ -160,7 +161,7 @@ fun FilterTextField(spec: FieldSpec, value: String, onChange: (String) -> Unit) 
             onValueChange = onChange,
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-            cursorBrush = SolidColor(colors.primary),
+            cursorBrush = SolidColor(LocalExtraColors.current.greenText),
             keyboardOptions = KeyboardOptions(keyboardType = spec.keyboardType),
             modifier = Modifier.fillMaxWidth(),
             decorationBox = { innerField ->
@@ -175,7 +176,7 @@ fun FilterTextField(spec: FieldSpec, value: String, onChange: (String) -> Unit) 
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.isEmpty()) {
-                        Text(spec.placeholder, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                        Text(spec.placeholder, style = MaterialTheme.typography.bodyLarge, color = LocalExtraColors.current.placeholder)
                     }
                     innerField()
                 }

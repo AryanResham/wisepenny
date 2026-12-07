@@ -36,6 +36,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 private const val EMPTY_PROMPT =
     "Drop a note like \"120 chai, 80 auto\". It gets matched to your bank SMS.\n" +
@@ -115,7 +116,7 @@ private fun ChatHeader(menuItems: List<ChatMenuItem>) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(LineIcons.Sparkle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(LineIcons.Sparkle, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(20.dp))
             Text(text = "Quick log", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             ChatMenu(menuItems)
         }

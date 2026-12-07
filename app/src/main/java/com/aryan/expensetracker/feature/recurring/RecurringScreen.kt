@@ -41,6 +41,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 private const val EMPTY_TEXT = "No recurring charges found yet."
 private const val RESCAN_TITLE = "Find past notices"
@@ -109,7 +110,7 @@ private fun RecurringTopBar(onBack: () -> Unit) {
                 .semantics { contentDescription = "Back" },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(LineIcons.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Icon(LineIcons.ChevronLeft, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(22.dp))
         }
         Text("Recurring charges", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.size(44.dp))

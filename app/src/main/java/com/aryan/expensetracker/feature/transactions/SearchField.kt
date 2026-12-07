@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 // a 48dp box per the design; OutlinedTextField cannot be made this short without fighting it
 @Composable
@@ -34,7 +35,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifi
         onValueChange = onQueryChange,
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-        cursorBrush = SolidColor(colors.primary),
+        cursorBrush = SolidColor(LocalExtraColors.current.greenText),
         modifier = modifier.semantics { contentDescription = "Search transactions" },
         decorationBox = { innerField ->
             Row(
@@ -51,7 +52,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifi
                 Icon(LineIcons.Search, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (query.isEmpty()) {
-                        Text("Search merchant or note", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                        Text("Search merchant or note", style = MaterialTheme.typography.bodyLarge, color = LocalExtraColors.current.placeholder)
                     }
                     innerField()
                 }

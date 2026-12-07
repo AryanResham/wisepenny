@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 import com.aryan.expensetracker.feature.common.MonthButton
 import com.aryan.expensetracker.feature.common.formatMonth
 import java.time.YearMonth
@@ -49,7 +50,7 @@ fun TagSummaryHeader(month: YearMonth, onBack: () -> Unit, onMonthChange: (Int) 
                 .semantics { contentDescription = "Back" },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(LineIcons.ChevronLeft, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
+            Icon(LineIcons.ChevronLeft, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(22.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("Tag summary", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
@@ -84,7 +85,7 @@ private fun RowScope.ModeSegment(option: TagMode, isSelected: Boolean, onPick: (
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(10.dp)
     val base = Modifier.weight(1f).heightIn(min = 40.dp)
-    val surfaced = if (isSelected) base.shadow(1.dp, shape).background(colors.surface, shape) else base
+    val surfaced = if (isSelected) base.shadow(1.dp, shape).background(LocalExtraColors.current.selectedSegment, shape) else base
     Box(
         modifier = surfaced.clip(shape).selectable(selected = isSelected, role = Role.Tab) { onPick(option) },
         contentAlignment = Alignment.Center,
@@ -93,7 +94,7 @@ private fun RowScope.ModeSegment(option: TagMode, isSelected: Boolean, onPick: (
             text = option.label,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (isSelected) colors.onSurface else colors.primary,
+            color = if (isSelected) colors.onSurface else LocalExtraColors.current.greenText,
         )
     }
 }

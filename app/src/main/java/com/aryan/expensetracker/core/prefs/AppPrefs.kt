@@ -14,6 +14,7 @@ private const val KEY_SMS_TIME_FIX_DONE = "smsTimeFixDone"
 private const val KEY_BALANCE_REMINDER_ON = "balanceReminderOn"
 private const val KEY_LAST_BALANCE_REMINDER_MONTH = "lastBalanceReminderMonth"
 private const val KEY_BANK_SET_VERSION = "bankSetVersion"
+private const val KEY_THEME_MODE = "themeMode"
 
 class AppPrefs(context: Context) {
 
@@ -76,6 +77,13 @@ class AppPrefs(context: Context) {
 
     fun setBankSetVersion(version: Int) {
         preferences.edit().putInt(KEY_BANK_SET_VERSION, version).apply()
+    }
+
+    fun getThemeMode(): String =
+        preferences.getString(KEY_THEME_MODE, AppConfig.THEME_SYSTEM) ?: AppConfig.THEME_SYSTEM
+
+    fun setThemeMode(mode: String) {
+        preferences.edit().putString(KEY_THEME_MODE, mode).apply()
     }
 
     // a lifetime tally, never reset: a sudden rise is the warning that a bank format changed

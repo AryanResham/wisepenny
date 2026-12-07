@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 data class SearchRowActions(val onQueryChange: (String) -> Unit, val onOpenFilters: () -> Unit)
 
@@ -45,7 +46,7 @@ private fun FilterButton(isFiltered: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     val fill = if (isFiltered) colors.primary else colors.surface
     val borderColor = if (isFiltered) colors.primary else colors.outline
-    val iconColor = if (isFiltered) colors.onPrimary else colors.primary
+    val iconColor = if (isFiltered) colors.onPrimary else LocalExtraColors.current.greenText
     Box(
         modifier = Modifier
             .size(48.dp)

@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 // what the dialog can do to the charge it was opened on
 data class LabelDialogActions(
@@ -43,11 +44,11 @@ fun LabelDialog(row: ChargeRowText, actions: LabelDialogActions) {
         },
         confirmButton = {
             TextButton(onClick = { actions.onSave(text) }, enabled = text.isNotBlank()) {
-                Text("Save", color = colors.primary)
+                Text("Save", color = LocalExtraColors.current.greenText)
             }
         },
         dismissButton = {
-            TextButton(onClick = actions.onCancel) { Text("Cancel", color = colors.primary) }
+            TextButton(onClick = actions.onCancel) { Text("Cancel", color = LocalExtraColors.current.greenText) }
         },
     )
 }

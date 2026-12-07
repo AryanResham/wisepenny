@@ -137,15 +137,25 @@ Verifier (a fresh agent that did not write the code):
 - A comment longer than one line, except numbered steps.
 - Clever code where dumb code works.
 - A hardcoded colour outside `core/ui/theme/DesignTokens.kt`: no `Color(0x...)` hex and no named `Color.Gray`-style constant anywhere else.
+  Exception: launcher-icon and window XML (`res/drawable/ic_launcher_*.xml`, `res/values*/colors.xml`) may hold hex
+  values; each must copy a DesignTokens constant.
 
 ## 11. UI design
 
-The source is `design-handoff/version 2/` (HANDOFF.md, pics/, screens/*.dc.html as markup). Version 1 is superseded.
+The source is `design-handoff/version 3/` (HANDOFF.md, screens/*.dc.html and their *Dark.dc.html twins, as markup).
+Versions 1 and 2 are superseded.
 
 - Tokens live in ONE file: `core/ui/theme/DesignTokens.kt`. `Theme.kt` maps them into the Material colour scheme
   (every role set, so no Material default purple leaks) plus `LocalExtraColors` for the few tokens Material has no role for.
 - Screens read colours from `MaterialTheme.colorScheme` or `LocalExtraColors.current` only, and text styles from `MaterialTheme.typography`.
-- Light theme only for now. No dynamic (wallpaper) colour, no dark theme.
+- Light and dark. The app follows the system theme by default; Settings can pin Light or Dark (AppConfig.THEME_*).
+  No dynamic (wallpaper) colour.
+- Both palettes live in DesignTokens.kt (dark tokens prefixed DARK_). Theme.kt builds one ColorScheme and one
+  ExtraColors per theme, every role set.
+- Green has two jobs: `colorScheme.primary` is a FILL (buttons, active chips, user bubble, switch track);
+  `LocalExtraColors.current.greenText` is green used as TEXT or an ICON. Never use `primary` for text or icons.
+- The spending card and tag overview card use `heroFill` / `onHero` / `onHeroSecondary` (green in light, slate in dark).
+- White overlays (`rgba(255,255,255,a)`) start from `overlay`, never from `onPrimary`, which is dark in dark mode.
 - Font: Inter is optional. `AppFontFamily` in `Type.kt` uses the Inter files in `res/font` when they are present and
   `FontFamily.SansSerif` when they are not; it is a one-line swap (see tasks/10). Never download fonts without the user's approval.
 - HANDOFF pixel values win over Material defaults. Design px map 1:1 to dp and sp.

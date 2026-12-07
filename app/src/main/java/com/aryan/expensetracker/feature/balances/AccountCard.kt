@@ -67,7 +67,7 @@ private fun CardHead(title: String, icon: ImageVector) {
             modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(colors.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(18.dp))
         }
         Text(title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
     }

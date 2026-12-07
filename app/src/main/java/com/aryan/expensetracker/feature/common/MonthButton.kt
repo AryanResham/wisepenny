@@ -18,12 +18,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
 // a 44dp outlined circle; the icon carries no label, so the box carries the spoken one
 @Composable
 fun MonthButton(step: Int, isEnabled: Boolean, onMonthChange: (Int) -> Unit) {
     val isBack = step < 0
-    val primary = MaterialTheme.colorScheme.primary
+    val iconColor = LocalExtraColors.current.greenText
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -37,7 +38,7 @@ fun MonthButton(step: Int, isEnabled: Boolean, onMonthChange: (Int) -> Unit) {
         Icon(
             imageVector = if (isBack) LineIcons.ChevronLeft else LineIcons.ChevronRight,
             contentDescription = null,
-            tint = if (isEnabled) primary else primary.copy(alpha = AppConfig.DISABLED_CONTENT_ALPHA),
+            tint = if (isEnabled) iconColor else iconColor.copy(alpha = AppConfig.DISABLED_CONTENT_ALPHA),
             modifier = Modifier.size(18.dp),
         )
     }

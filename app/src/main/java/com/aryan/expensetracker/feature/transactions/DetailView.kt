@@ -91,7 +91,7 @@ private fun TopBarIcon(spec: TopIcon, onClick: () -> Unit) {
             .semantics { contentDescription = spec.description },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(spec.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(spec.size))
+        Icon(spec.icon, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(spec.size))
     }
 }
 
@@ -111,9 +111,9 @@ private fun Hero(row: TransactionEntity) {
             contentAlignment = Alignment.Center,
         ) {
             if (initials != null) {
-                Text(initials, style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp), color = colors.primary)
+                Text(initials, style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp), color = LocalExtraColors.current.greenText)
             } else {
-                Icon(LineIcons.Payee, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
+                Icon(LineIcons.Payee, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(24.dp))
             }
         }
         val amountStyle = tabularStyle(MaterialTheme.typography.displaySmall)

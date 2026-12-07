@@ -246,11 +246,8 @@ object AppConfig {
     const val BALANCE_REMINDER_CHECK_HOURS: Long = 24
     const val BALANCE_REMINDER_GRACE_DAYS: Int = 3
 
-    // the hairline above the spending card's compare row: white at 18%, as in the design
+    // the hairline above the spending card's compare row: white at 18% over the hero fill, in both themes
     const val CARD_DIVIDER_ALPHA: Float = 0.18f
-
-    // the filters sheet dims the log with the text colour at this alpha, as the design's rgba(38,48,34,.45)
-    const val SHEET_SCRIM_ALPHA: Float = 0.45f
 
     // greyed-out icon buttons (the month arrows) keep the design's 38% content alpha
     const val DISABLED_CONTENT_ALPHA: Float = 0.38f
@@ -258,7 +255,7 @@ object AppConfig {
     // a tag's share bar never shrinks below this, so the smallest tag still shows a sliver
     const val TAG_BAR_MIN_PERCENT: Int = 3
 
-    // the overview bar's track: white over the green card at the design's 18%
+    // the overview bar's track: white at the design's 18% over the hero fill (green in light, slate in dark)
     const val OVERVIEW_BAR_TRACK_ALPHA: Float = 0.18f
 
     const val PERCENT_SCALE: Long = 100L
@@ -334,6 +331,11 @@ object AppConfig {
     const val CATCH_UP_CHANNEL_NAME: String = "Reading SMS inbox"
     const val CATCH_UP_NOTIFICATION_ID: Int = 1502
     const val CATCH_UP_NOTIFICATION_TITLE: String = "Reading your bank SMS"
+
+    // the theme choice stored in prefs: follow the phone, or pin one palette
+    const val THEME_SYSTEM: String = "SYSTEM"
+    const val THEME_LIGHT: String = "LIGHT"
+    const val THEME_DARK: String = "DARK"
 
     const val DATABASE_NAME: String = "expense-tracker.db"
     const val DATABASE_VERSION: Int = 3

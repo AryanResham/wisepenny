@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.ui.theme.LineIcons
+import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -78,7 +79,7 @@ fun SwipeToReply(isEnabled: Boolean, onReply: () -> Unit, content: @Composable (
         Icon(
             imageVector = LineIcons.Reply,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = LocalExtraColors.current.greenText,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .size(20.dp)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DesignTokens.DARK_BACKGROUND: the window shows this before compose draws its first frame -->
+    <color name="window_background">#0F1418</color>
+</resources>
