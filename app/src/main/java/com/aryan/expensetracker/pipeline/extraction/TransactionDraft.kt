@@ -10,4 +10,5 @@ data class TransactionDraft(
     val source: String,
     val templateId: String?,
     val placeFromMessage: String?,
+    val isPayeeNamed: Boolean = true,
 )

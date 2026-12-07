@@ -55,6 +55,7 @@ fun methodLabelOf(templateId: String?): String? {
     if (templateId == null) return null
     if (templateId in AppConfig.UPI_TEMPLATE_IDS) return AppConfig.METHOD_UPI
     if (templateId in AppConfig.CARD_TEMPLATE_IDS) return AppConfig.METHOD_CARD
+    if (templateId in AppConfig.BANK_TRANSFER_TEMPLATE_IDS) return AppConfig.METHOD_BANK_TRANSFER
     return null
 }
 

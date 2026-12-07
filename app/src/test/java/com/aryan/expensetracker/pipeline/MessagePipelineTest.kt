@@ -10,6 +10,7 @@ import com.aryan.expensetracker.pipeline.extraction.FallbackCounter
 import com.aryan.expensetracker.pipeline.extraction.LlmFallbackExtractor
 import com.aryan.expensetracker.pipeline.extraction.NonTransactionFilter
 import com.aryan.expensetracker.pipeline.extraction.RegexExtractor
+import com.aryan.expensetracker.pipeline.extraction.U_MOB
 import com.aryan.expensetracker.pipeline.extraction.realTemplates
 import com.aryan.expensetracker.pipeline.tagging.AutoTagger
 import com.aryan.expensetracker.pipeline.tagging.PayeeNormalizer
@@ -203,6 +204,20 @@ class MessagePipelineTest {
 
         assertTrue(outcome is PipelineOutcome.Saved)
         assertEquals("Food", transactionDao.rows.single().tag)
+    }
+
+    // "Mobile banking" names nobody: it gets the blank key, so no rule, even one for that text, ever applies
+    @Test
+    fun aGenericPayeeIsSavedWithABlankKeyAndNoTag() = runTest {
+        val rules = listOf(PayeeRuleEntity("MOBILE BANKING", "Food", 0L))
+
+        pipelineWith(anyClient(), rules = rules).process(message(body = U_MOB.replace("Rs:250.00", "Rs:500.00")))
+
+        val saved = transactionDao.rows.single()
+        assertEquals("Mobile banking", saved.payeeRaw)
+        assertEquals("", saved.payeeNormalized)
+        assertEquals(50_000L, saved.amountPaise)
+        assertNull(saved.tag)
     }
 
     @Test

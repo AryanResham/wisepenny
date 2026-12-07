@@ -1,9 +1,20 @@
 package com.aryan.expensetracker.core.config
 
+// one bank we read; senderKeyword is matched case-insensitively anywhere in the sender id (ADUNIONB, JM-UNIONB-S)
+data class BankInfo(val id: String, val displayName: String, val senderKeyword: String)
+
 object AppConfig {
 
-    // only messages from a sender containing this word are ours; the first local gate
-    const val BANK_SENDER_KEYWORD: String = "HDFC"
+    // the banks whose sms are ours; the first local gate. order is display order in Settings
+    const val BANK_ID_HDFC: String = "hdfc"
+    const val BANK_ID_UNION: String = "union"
+    val BANKS: List<BankInfo> = listOf(
+        BankInfo(BANK_ID_HDFC, "HDFC", "HDFC"),
+        BankInfo(BANK_ID_UNION, "Union Bank", "UNIONB"),
+    )
+
+    // bump when a bank is added, so existing installs re-read the inbox once for that bank's past messages
+    const val BANK_SET_VERSION: Int = 2
 
     // deliberately loose: this gate is before the queue, so anything it drops is lost for good.
     // "Money Transfer:Rs..." carries none of the verbs, which silently cost 201 real transactions.
@@ -12,6 +23,7 @@ object AppConfig {
     val MONEY_WORDS: List<String> = listOf(
         "debited", "credited", "sent", "paid", "spent", "withdrawn", "received",
         "transfer", "upi", "a/c", "rs.", "deducted", "auto-debit", "e-mandate",
+        "rs:", " dr ", " cr ",
     )
 
     const val MAX_MESSAGE_LENGTH: Int = 1000
@@ -19,10 +31,10 @@ object AppConfig {
     // two messages for one purchase normally arrive within a few days of each other
     const val DEDUP_LOOKBACK_MS: Long = 7L * 24 * 60 * 60 * 1000
 
-    // bank timestamps carry no zone; HDFC sends IST
+    // bank timestamps carry no zone; both banks send IST
     const val BANK_TIME_ZONE: String = "Asia/Kolkata"
 
-    // the shapes HDFC writes dates in; a two-field date borrows its year from the arrival time
+    // the shapes both banks write dates in; a two-field date borrows its year from the arrival time
     val BANK_DATE_FORMATS: List<String> = listOf(
         "dd/MM/yy", "dd-MM-yy", "dd/MM/yyyy", "dd-MM-yyyy", "yyyy-MM-dd",
     )
@@ -30,6 +42,9 @@ object AppConfig {
 
     // a bank date in the future or further back than this is a typo ("28/12/26" in Dec 2025), so arrival time wins
     const val MAX_BANK_DATE_LAG_DAYS: Long = 7
+
+    // a bank time of day a little after arrival is clock drift; further ahead it is a typo and arrival wins
+    const val BANK_CLOCK_SKEW_MS: Long = 10L * 60 * 1000
 
     const val GEMINI_MODEL: String = "gemini-3.5-flash-lite"
     const val GEMINI_ENDPOINT: String =
@@ -158,7 +173,11 @@ object AppConfig {
         "Process Initiated", "has requested Rs", "Upcoming mandate", "Mandate Cancelled",
         "successfully cancelled", "successfully created", "registration on", "statement",
         "reward point", "Dear Customer", "will be charged", "balance", "apply now",
+        "has failed", "successfully revoked", "lien of", "will be credited",
     )
+
+    // safety lines banks append to real alerts; removed before the markers, or "OTP" would drop every Union credit
+    val NON_TRANSACTION_FOOTERS: List<String> = listOf("never share otp/pin/cvv", "never share pin/otp")
 
     // words that suggest a message carries a balance; used only to count how many the balance templates miss
     val BALANCE_HINT_WORDS: List<String> = listOf("balance", "avl bal", "avl. bal", "bal:")
@@ -176,13 +195,14 @@ object AppConfig {
     // the notice subset of NON_TRANSACTION_MARKERS, most specific first; the rescan tallies each so a missed shape shows up
     val NOTICE_MARKERS: List<String> = listOf(
         "E-Mandate!", "SmartPay Scheduled", "Upcoming mandate", "will be deducted", "will auto-debit",
+        "is scheduled on",
     )
 
     // a charge label the user types is cut to this, so a row never wraps into three lines
     const val MAX_CHARGE_LABEL_LENGTH: Int = 40
 
     // bump after a fix to the notice templates, so the one-off rescan card shows again and re-reads the inbox
-    const val NOTICE_RESCAN_VERSION: Int = 1
+    const val NOTICE_RESCAN_VERSION: Int = 2
 
     // pattern signal: the same payee and amount, at least this often, about a month apart, seen recently
     const val PATTERN_LOOKBACK_DAYS: Long = 400
@@ -215,8 +235,12 @@ object AppConfig {
     // the payment method each template implies, shown in the row's meta line; ids are from templates.json
     val UPI_TEMPLATE_IDS: Set<String> = setOf(
         "upi_sent", "upi_debit_vpa", "money_transfer", "upi_credit", "credit_alert", "upi_mandate",
+        "union_mob_debit", "union_mob_credit", "union_mob_reversal", "union_mb_debit", "union_autopay",
     )
-    val CARD_TEMPLATE_IDS: Set<String> = setOf("card_spent")
+    val CARD_TEMPLATE_IDS: Set<String> = setOf("card_spent", "union_card_swipe")
+    val BANK_TRANSFER_TEMPLATE_IDS: Set<String> = setOf(
+        "union_transfer_to", "union_imps_debit", "union_imps_credit", "union_neft_credit",
+    )
 
     // the reminder job wakes daily and posts once a month, on the 1st or the first days after if the phone was off
     const val BALANCE_REMINDER_CHECK_HOURS: Long = 24

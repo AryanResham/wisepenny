@@ -40,6 +40,75 @@
       "direction": "DEBIT",
       "fixedPayee": "ATM",
       "pattern": "(?i)^You've\\s+withdrawn\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+On\\s+HDFC\\s+Bank\\s+Debit\\s+Card\\s+(?<acct>[\\w*]+)\\s+At\\s+(?<place>.+?)\\s+On\\s+(?<date>\\d{4}-\\d{2}-\\d{2})"
+    },
+    {
+      "id": "union_transfer_to",
+      "direction": "DEBIT",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Debited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+to\\s+(?<payee>.+?)\\s+by\\s+(?:IMPS|NEFT|RTGS)\\s+ref\\s+no\\s+(?<ref>\\d+)"
+    },
+    {
+      "id": "union_mob_debit",
+      "direction": "DEBIT",
+      "genericPayee": "Mobile banking",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Debited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+Mob\\s+Bk\\s+ref\\s+no\\s*(?<ref>\\d*),?(?:\\s*Fvg:\\s*(?<payee>\\S.*?)?)?\\s+Avl\\s+Bal"
+    },
+    {
+      "id": "union_mob_credit",
+      "direction": "CREDIT",
+      "genericPayee": "Mobile banking",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Credited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+Mob\\s+Bk\\s+ref\\s+no\\s*(?<ref>\\d*)\\s+Avl\\s+Bal"
+    },
+    {
+      "id": "union_mob_reversal",
+      "direction": "CREDIT",
+      "genericPayee": "Reversal",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Credited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+Mob\\s+Bk\\s+Rev\\s+Tran\\s+ref\\s+no\\s*(?<ref>\\d*)\\s+Avl\\s+Bal"
+    },
+    {
+      "id": "union_mb_debit",
+      "direction": "DEBIT",
+      "genericPayee": "Mobile banking",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Dr\\s+Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+MB\\s+(?<ref>\\d+)(?:\\s+Fv\\.\\s*(?<payee>[^,]*?))?\\s*,?\\s*Bal\\s+Rs"
+    },
+    {
+      "id": "union_card_swipe",
+      "direction": "DEBIT",
+      "genericPayee": "Card swipe",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Debited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+Debit\\s+Card\\s+Swipe"
+    },
+    {
+      "id": "union_atm_debit",
+      "direction": "DEBIT",
+      "fixedPayee": "ATM",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Debited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+ATM\\b"
+    },
+    {
+      "id": "union_atm_credit",
+      "direction": "CREDIT",
+      "genericPayee": "ATM deposit",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Credited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+ATM\\b"
+    },
+    {
+      "id": "union_imps_debit",
+      "direction": "DEBIT",
+      "genericPayee": "IMPS",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Debited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+IMPS\\s+ref\\s+no\\s*(?<ref>\\d+)"
+    },
+    {
+      "id": "union_imps_credit",
+      "direction": "CREDIT",
+      "genericPayee": "IMPS",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Credited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+IMPS\\s+ref\\s+no\\s*(?<ref>\\d+)"
+    },
+    {
+      "id": "union_neft_credit",
+      "direction": "CREDIT",
+      "pattern": "(?i)A/c\\s*(?<acct>[\\w*]+)\\s+Credited\\s+(?:for\\s+)?Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}-\\d{2}-\\d{2,4})\\s+(?<time>\\d{2}:\\d{2}(?::\\d{2})?)\\s+by\\s+(?:NEFT|RTGS)/\\s*(?<payee>.+?)\\s+(?:UTR:\\s*(?<ref>\\w+)\\s+)?Avl\\s+Bal"
+    },
+    {
+      "id": "union_autopay",
+      "direction": "DEBIT",
+      "pattern": "(?i)debited\\s+with\\s+Rs[.:]?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+on\\s+(?<date>\\d{2}/\\d{2}/\\d{4})\\s+towards\\s+(?<payee>.+?)\\s+UPI\\s+AutoPay"
     }
   ],
   "notices": [
@@ -54,12 +123,22 @@
       "cadence": "MONTHLY",
       "pattern": "(?is)smartpay scheduled\\s*:?\\s*rs\\.?\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+for\\s+(?<payee>[a-z0-9][a-z0-9 &'-]{0,40}?)(?=\\s*(?:[.,:;(\\n]|$)|\\s+(?:bill|biller|id|ref|will|on|from|due)\\b)",
       "datePattern": "(?i)\\b(?:on|by|from)\\s+(?<date>[0-9]{2}[-/][0-9]{2}[-/][0-9]{2,4})\\b"
+    },
+    {
+      "id": "union_autopay_notice",
+      "cadence": "MONTHLY",
+      "pattern": "(?is)upi autopay for\\s+(?<payee>.+?)\\s+debit of\\s+rs[.:]?\\s*(?<amount>[0-9,]+(?:\\.[0-9]{1,2})?)\\s+is scheduled",
+      "datePattern": "(?i)\\bscheduled on\\s+(?<date>[0-9]{2}/[0-9]{2}/[0-9]{4})"
     }
   ],
   "balanceTemplates": [
     {
       "id": "avl_bal",
-      "pattern": "(?is)a/c\\s*(?<acct>[\\w*]+).*?\\bavl\\.?\\s*bal(?:ance)?\\s*(?:is|:|-)?\\s*(?:INR|Rs\\.?)\\s*(?<balance>[\\d,]+(?:\\.\\d{1,2})?)"
+      "pattern": "(?is)a/c\\s*(?<acct>[\\w*]+).*?\\bavl\\.?\\s*bal(?:ance)?\\s*(?:is|:|-)?\\s*(?:INR|Rs[.:]?)\\s*(?<balance>[\\d,]+(?:\\.\\d{1,2})?)"
+    },
+    {
+      "id": "short_bal",
+      "pattern": "(?is)a/c\\s*(?<acct>[\\w*]+)\\s+dr\\b.*?,\\s*bal\\s+rs[.:]?\\s*(?<balance>[\\d,]+(?:\\.\\d{1,2})?)"
     },
     {
       "id": "available_balance",

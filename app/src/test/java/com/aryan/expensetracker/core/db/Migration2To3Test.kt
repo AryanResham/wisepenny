@@ -8,11 +8,14 @@ import org.junit.Test
 
 class Migration2To3Test {
 
+    // the migration predates Union Bank, so it must match today's ids minus the union_ ones added since
     @Test
     fun frozenTemplateIdsMatchTodaysConfig() {
-        assertEquals(AppConfig.UPI_TEMPLATE_IDS, FROZEN_UPI_TEMPLATE_IDS.toSet())
-        assertEquals(AppConfig.CARD_TEMPLATE_IDS, FROZEN_CARD_TEMPLATE_IDS.toSet())
+        assertEquals(idsBeforeUnion(AppConfig.UPI_TEMPLATE_IDS), FROZEN_UPI_TEMPLATE_IDS.toSet())
+        assertEquals(idsBeforeUnion(AppConfig.CARD_TEMPLATE_IDS), FROZEN_CARD_TEMPLATE_IDS.toSet())
     }
+
+    private fun idsBeforeUnion(ids: Set<String>): Set<String> = ids.filterNot { it.startsWith("union_") }.toSet()
 
     @Test
     fun everyNotNullColumnAddCarriesADefault() {

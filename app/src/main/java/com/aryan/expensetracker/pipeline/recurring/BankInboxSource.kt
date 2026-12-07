@@ -3,8 +3,8 @@ package com.aryan.expensetracker.pipeline.recurring
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.result.AppResult
+import com.aryan.expensetracker.pipeline.capture.BankMessageFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,7 +18,10 @@ private const val NEWER_THAN = "date > ?"
 private const val OLDEST_FIRST = "date ASC"
 
 // the rescan's own inbox query: bank sender only, oldest first, off the main thread; never throws
-class BankInboxSource(private val context: Context) : InboxSource {
+class BankInboxSource(
+    private val context: Context,
+    private val bankMessageFilter: BankMessageFilter,
+) : InboxSource {
 
     override suspend fun readBankMessages(sinceMillis: Long): AppResult<List<InboxSms>> =
         withContext(Dispatchers.IO) { readFromDisk(sinceMillis) }
@@ -42,7 +45,7 @@ class BankInboxSource(private val context: Context) : InboxSource {
                 while (rows.moveToNext()) {
                     rowsSeen++
                     val address = rows.getString(addressColumn).orEmpty()
-                    if (!address.contains(AppConfig.BANK_SENDER_KEYWORD, ignoreCase = true)) continue
+                    if (!bankMessageFilter.isTrackedSender(address)) continue
                     messages.add(InboxSms(rows.getString(bodyColumn).orEmpty(), rows.getLong(dateColumn)))
                 }
             }

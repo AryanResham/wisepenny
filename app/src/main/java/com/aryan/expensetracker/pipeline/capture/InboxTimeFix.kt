@@ -97,7 +97,7 @@ class InboxTimeFix(
             while (rows.moveToNext()) {
                 rowsSeen++
                 val sender = rows.getString(addressColumn).orEmpty()
-                if (!sender.contains(AppConfig.BANK_SENDER_KEYWORD, ignoreCase = true)) continue
+                if (bankOfSender(sender) == null) continue
                 val hash = hashMessage(sender, rows.getString(bodyColumn).orEmpty())
                 if (hash in wantedHashes) times[hash] = rows.getLong(dateColumn)
             }

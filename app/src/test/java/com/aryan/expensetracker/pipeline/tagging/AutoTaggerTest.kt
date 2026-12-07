@@ -45,6 +45,15 @@ class AutoTaggerTest {
         )
     }
 
+    // no payee to key on: the amount alone decides, and no rule is ever looked up
+    @Test
+    fun aBlankPayeeIsTaggedByAmountWithoutTouchingTheRules() = runTest {
+        val tagger = AutoTagger(NoCallPayeeRuleDao(), transactionDao)
+
+        assertEquals(AppConfig.TAG_DAILY_SPENDS, tagger.tagFor("", 10_000L))
+        assertNull(tagger.tagFor("", 50_000L))
+    }
+
     @Test
     fun theLearnedRuleWins() = runTest {
         seenOnce()
@@ -70,5 +79,19 @@ class AutoTaggerTest {
         assertNull(tagger.tagFor("NEVERSEEN", SMALL_AMOUNT))
         seenOnce()
         assertNull(tagger.tagFor(PAYEE, SMALL_AMOUNT))
+    }
+}
+
+// a blank payee must never reach the rule table; any call here fails the test
+private class NoCallPayeeRuleDao : PayeeRuleDao {
+    override suspend fun findByPayee(payeeNormalized: String): PayeeRuleEntity? =
+        throw AssertionError("findByPayee called for a blank payee")
+
+    override suspend fun upsert(rule: PayeeRuleEntity) {
+        throw AssertionError("upsert called for a blank payee")
+    }
+
+    override suspend fun deleteByPayee(payeeNormalized: String) {
+        throw AssertionError("deleteByPayee called for a blank payee")
     }
 }

@@ -53,7 +53,7 @@ class InboxBalanceScan(
                 val dateColumn = rows.getColumnIndexOrThrow(COLUMN_DATE)
                 while (rows.moveToNext()) {
                     val sender = rows.getString(addressColumn).orEmpty()
-                    if (!sender.contains(AppConfig.BANK_SENDER_KEYWORD, ignoreCase = true)) continue
+                    if (!bankMessageFilter.isTrackedSender(sender)) continue
                     val body = rows.getString(bodyColumn).orEmpty()
                     tally = addToTally(tally, checkAndStore(sender, body, rows.getLong(dateColumn)))
                 }

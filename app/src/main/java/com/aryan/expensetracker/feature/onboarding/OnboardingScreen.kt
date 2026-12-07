@@ -61,7 +61,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         modifier = Modifier.fillMaxSize().padding(PAGE_PADDING),
         verticalArrangement = Arrangement.spacedBy(ROW_GAP),
     ) {
-        Text("Expense Tracker reads your HDFC bank SMS on this phone and turns them into transactions.")
+        Text("Expense Tracker reads your HDFC and Union Bank SMS on this phone and turns them into transactions.")
         Text("Location is optional. Everything is stored on the device.")
         Text(if (isGranted) "SMS permission granted." else "SMS permission is still needed.")
 

@@ -107,6 +107,7 @@ class TransactionDetailViewModel(
 
     private suspend fun updateRule(change: RuleChange, after: TransactionEntity) {
         if (change == RuleChange.NONE) return
+        if (after.payeeNormalized.isBlank()) return // chat, cash and no-payee rows never own a rule
         val tag = after.tag
         if (change == RuleChange.FORGET || tag == null) {
             payeeRuleDao.deleteByPayee(after.payeeNormalized)

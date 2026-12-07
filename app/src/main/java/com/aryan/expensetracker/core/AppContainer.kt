@@ -147,7 +147,8 @@ class AppContainer(context: Context) {
     val chargeRecorder: ChargeRecorder = ChargeRecorder(NoticeExtractor(noticeTemplates), payeeNormalizer, recurringChargeDao)
 
     // the one-off rescan reads the inbox itself; done is remembered per notice-template version
-    val noticeRescanner: NoticeRescanner = NoticeRescanner(BankInboxSource(context.applicationContext), chargeRecorder)
+    val noticeRescanner: NoticeRescanner =
+        NoticeRescanner(BankInboxSource(context.applicationContext, bankMessageFilter), chargeRecorder)
     val noticeRescanFlag: NoticeRescanFlag = object : NoticeRescanFlag {
         override fun isDone(): Boolean = appPrefs.getNoticeRescanVersion() >= AppConfig.NOTICE_RESCAN_VERSION
         override fun markDone() = appPrefs.setNoticeRescanVersion(AppConfig.NOTICE_RESCAN_VERSION)

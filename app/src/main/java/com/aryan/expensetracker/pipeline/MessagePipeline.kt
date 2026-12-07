@@ -119,7 +119,8 @@ class MessagePipeline(
         message: PendingMessageEntity,
         draft: TransactionDraft,
     ): PipelineOutcome {
-        val payeeNormalized = payeeNormalizer.normalize(draft.payeeRaw)
+        // a placeholder payee ("Mobile banking") gets the blank key, which never teaches a rule or a recurring charge
+        val payeeNormalized = if (draft.isPayeeNamed) payeeNormalizer.normalize(draft.payeeRaw) else ""
         val tagging = Tagging(payeeNormalized, autoTagger.tagFor(payeeNormalized, draft.amountPaise))
         val existing = findSupersededRow(draft)
 

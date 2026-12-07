@@ -4,16 +4,19 @@ import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.money.parseAmountToPaise
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.regex.Matcher
+import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 
 private const val GROUP_AMOUNT = "amount"
 private const val GROUP_PAYEE = "payee"
 private const val GROUP_ACCOUNT = "acct"
 private const val GROUP_DATE = "date"
+private const val GROUP_TIME = "time"
 private const val GROUP_REFERENCE = "ref"
 private const val GROUP_PLACE = "place"
 
@@ -46,7 +49,9 @@ class RegexExtractor(private val templates: List<MessageTemplate>) {
         val amountPaise = parseAmountToPaise(groupOrNull(matcher, GROUP_AMOUNT) ?: return null)
         if (amountPaise == null || amountPaise <= 0) return null
 
-        val payee = (groupOrNull(matcher, GROUP_PAYEE) ?: template.fixedPayee)?.trim()
+        // the text names the payee, else a real fixed counterparty, else a placeholder that is never learned
+        val textPayee = groupOrNull(matcher, GROUP_PAYEE)?.trim()
+        val payee = textPayee ?: template.fixedPayee ?: template.genericPayee
         if (payee.isNullOrBlank() || payee.length > AppConfig.MAX_PAYEE_LENGTH) return null
 
         return TransactionDraft(
@@ -55,10 +60,11 @@ class RegexExtractor(private val templates: List<MessageTemplate>) {
             payeeRaw = payee,
             referenceNumber = groupOrNull(matcher, GROUP_REFERENCE),
             accountTail = groupOrNull(matcher, GROUP_ACCOUNT)?.takeLast(AppConfig.ACCOUNT_TAIL_LENGTH),
-            occurredAt = parseBankDate(groupOrNull(matcher, GROUP_DATE), receivedAt),
+            occurredAt = occurredAtOf(groupOrNull(matcher, GROUP_DATE), groupOrNull(matcher, GROUP_TIME), receivedAt),
             source = AppConfig.SOURCE_REGEX,
             templateId = template.id,
             placeFromMessage = groupOrNull(matcher, GROUP_PLACE),
+            isPayeeNamed = textPayee != null || template.fixedPayee != null,
         )
     }
 }
@@ -82,10 +88,29 @@ internal fun parseBankDateOrNull(text: String?, receivedAt: Long): Long? {
     return completeWithArrivalYear(text, receivedAt)
 }
 
-// an unparseable date is not a reason to reject the match; the arrival time stands in for it
-private fun parseBankDate(text: String?, receivedAt: Long): Long {
-    val dayStart = parseBankDateOrNull(text, receivedAt) ?: return receivedAt
-    return chooseOccurredAt(dayStart, receivedAt)
+// a date with a time of day (Union) is trusted to the second when sane; a bare date keeps the day-only rule
+private fun occurredAtOf(dateText: String?, timeText: String?, receivedAt: Long): Long {
+    val dayStart = parseBankDateOrNull(dateText, receivedAt) ?: return receivedAt
+    val time = parseTimeOrNull(timeText) ?: return chooseOccurredAt(dayStart, receivedAt)
+    val day = Instant.ofEpochMilli(dayStart).atZone(BANK_ZONE).toLocalDate()
+    return chooseTimedOccurredAt(day.atTime(time).atZone(BANK_ZONE).toInstant().toEpochMilli(), receivedAt)
+}
+
+// arrival is still the guard: a bank time ahead of it beyond drift, or older than the lag window, is a typo
+internal fun chooseTimedOccurredAt(bankMillis: Long, receivedAt: Long): Long {
+    if (bankMillis > receivedAt + AppConfig.BANK_CLOCK_SKEW_MS) return receivedAt
+    if (bankMillis < receivedAt - TimeUnit.DAYS.toMillis(AppConfig.MAX_BANK_DATE_LAG_DAYS)) return receivedAt
+    return bankMillis
+}
+
+// "14:32:10" and "19:40" both read; anything else is null and the day-only rule applies
+private fun parseTimeOrNull(text: String?): LocalTime? {
+    if (text.isNullOrBlank()) return null
+    return try {
+        LocalTime.parse(text)
+    } catch (error: DateTimeParseException) {
+        null
+    }
 }
 
 // arrival time is the truth; only a bank day 1..N days before it is trusted, as that day's midnight

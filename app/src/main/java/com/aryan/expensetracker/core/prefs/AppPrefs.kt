@@ -13,6 +13,7 @@ private const val KEY_NOTICE_RESCAN_VERSION = "noticeRescanVersion"
 private const val KEY_SMS_TIME_FIX_DONE = "smsTimeFixDone"
 private const val KEY_BALANCE_REMINDER_ON = "balanceReminderOn"
 private const val KEY_LAST_BALANCE_REMINDER_MONTH = "lastBalanceReminderMonth"
+private const val KEY_BANK_SET_VERSION = "bankSetVersion"
 
 class AppPrefs(context: Context) {
 
@@ -68,6 +69,13 @@ class AppPrefs(context: Context) {
 
     fun setLastBalanceReminderMonth(month: String) {
         preferences.edit().putString(KEY_LAST_BALANCE_REMINDER_MONTH, month).apply()
+    }
+
+    // 1 is an install from before this key existed; lower than AppConfig.BANK_SET_VERSION means a bank was added
+    fun getBankSetVersion(): Int = preferences.getInt(KEY_BANK_SET_VERSION, 1)
+
+    fun setBankSetVersion(version: Int) {
+        preferences.edit().putInt(KEY_BANK_SET_VERSION, version).apply()
     }
 
     // a lifetime tally, never reset: a sudden rise is the warning that a bank format changed

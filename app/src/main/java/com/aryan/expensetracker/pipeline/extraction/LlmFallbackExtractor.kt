@@ -25,7 +25,7 @@ Do not expand abbreviations, do not strip suffixes, do not tidy spacing, do not 
 occurredOn is the transaction date as YYYY-MM-DD, or null when the message does not state one.
 """
 
-// counts how often the templates came up short; a sudden rise means HDFC changed a format
+// counts how often the templates came up short; a sudden rise means a bank changed a format
 fun interface FallbackCounter {
     fun recordLlmFallback()
 }

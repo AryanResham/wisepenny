@@ -70,6 +70,8 @@ class RowTextTest {
     fun methodLabelFollowsTemplate() {
         for (id in AppConfig.UPI_TEMPLATE_IDS) assertEquals("UPI", methodLabelOf(id))
         assertEquals("Card", methodLabelOf("card_spent"))
+        assertEquals("Card", methodLabelOf("union_card_swipe"))
+        assertEquals("Bank transfer", methodLabelOf("union_neft_credit"))
         assertNull(methodLabelOf(null))
         assertNull(methodLabelOf("upi-debit"))
     }

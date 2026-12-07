@@ -9,12 +9,13 @@ import kotlinx.serialization.json.Json
 
 private const val TAG = "MessageTemplate"
 
-// one compiled bank-message shape; fixedPayee names the counterparty when the text does not
+// one compiled bank-message shape; fixedPayee is a real counterparty, genericPayee a placeholder never learned
 data class MessageTemplate(
     val id: String,
     val direction: String,
     val fixedPayee: String?,
     val pattern: Pattern,
+    val genericPayee: String? = null,
 )
 
 @Serializable
@@ -23,6 +24,7 @@ private data class TemplateJson(
     val direction: String,
     val pattern: String,
     val fixedPayee: String? = null,
+    val genericPayee: String? = null,
 )
 
 // one compiled advance-notice shape; datePattern finds the due date wherever the bank put it
@@ -59,7 +61,9 @@ fun loadTemplates(fileContents: String, json: Json): List<MessageTemplate> {
     val compiled = ArrayList<MessageTemplate>()
     for (template in parsed.templates) {
         val pattern = compilePatternOrNull(template.id, template.pattern) ?: continue
-        compiled.add(MessageTemplate(template.id, template.direction, template.fixedPayee, pattern))
+        compiled.add(
+            MessageTemplate(template.id, template.direction, template.fixedPayee, pattern, template.genericPayee),
+        )
     }
     Log.i(TAG, "loaded ${compiled.size} of ${parsed.templates.size} templates")
     return compiled

@@ -14,8 +14,8 @@ Companion docs:
 
 ## 1. What we are building
 
-An Android app (Kotlin, Jetpack Compose, Room) for one person. It reads HDFC bank SMS,
-sends them to Gemini to extract amount / merchant / direction, categorizes them,
+An Android app (Kotlin, Jetpack Compose, Room) for one person. It reads HDFC and Union Bank of India SMS,
+extracts amount / merchant / direction with regex templates (Gemini for what they miss), categorizes them,
 stores everything on the phone, and learns from the user's corrections.
 
 ## 2. v1 decisions (these override IMPLEMENTATION.md)
@@ -25,11 +25,14 @@ stores everything on the phone, and learns from the user's corrections.
   On first launch, backfill from the SMS inbox. On every launch, catch up from the last seen SMS.
 - Extraction is HYBRID, and in this order: regex templates first, Gemini only for what they miss.
   Measured on 3,248 real HDFC messages, eight templates read ~97% of transactions for free.
+  Union Bank of India: 12 templates read about 1,960 of the ~1,965 transaction shapes in a 2,096-message masked
+  sample.
   A regex miss must never drop a message - it falls through to the model, which is the safety net.
   (This reverses an earlier "Gemini does everything" decision. The real corpus disproved it.)
-- The capture filter - sender contains "HDFC" AND body contains a money word - runs BEFORE the
-  queue, so anything it drops is lost permanently. Keep it loose and let the downstream
-  non-transaction filter do the real work. A tight gate here already cost 201 real transactions.
+- The capture filter - sender matches a bank in `AppConfig.BANKS` (case-insensitive substring: `HDFC`, `UNIONB`)
+  AND body contains a money word - runs BEFORE the queue, so anything it drops is lost permanently.
+  Keep it loose and let the downstream non-transaction filter do the real work. A tight gate here already
+  cost 201 real transactions.
 - Templates live in `app/src/main/assets/templates.json`, never hardcoded in Kotlin.
 - Last-known device location is SAVED with every transaction. It is NOT sent to Gemini in v1.
 - Offline queue + WorkManager stays exactly as described in IMPLEMENTATION.md.

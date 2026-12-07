@@ -10,6 +10,10 @@ class AutoTagger(
 
     // the learned rule first because it is free and certain; null is a normal answer, not a failure
     suspend fun tagFor(payeeNormalized: String, amountPaise: Long): String? {
+        // no payee to learn from: a small spend is daily spends, like a payee seen once
+        if (payeeNormalized.isBlank()) {
+            return if (amountPaise < AppConfig.DAILY_SPEND_MAX_PAISE) AppConfig.TAG_DAILY_SPENDS else null
+        }
         val learned = payeeRuleDao.findByPayee(payeeNormalized)
         if (learned != null) return learned.tag
 
