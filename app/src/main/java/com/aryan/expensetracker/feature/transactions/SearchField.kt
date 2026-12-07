@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.ui.theme.LineIcons
 import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
-// a 48dp box per the design; OutlinedTextField cannot be made this short without fighting it
+// the Filters sheet's first field, a 48dp box on the page colour; OutlinedTextField cannot be made this short
 @Composable
 fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(14.dp)
@@ -43,7 +43,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifi
                     .fillMaxWidth()
                     .height(48.dp)
                     .clip(shape)
-                    .background(colors.surface)
+                    .background(colors.background)
                     .border(1.dp, colors.outline, shape)
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,

@@ -162,22 +162,19 @@ class TransactionsViewModel(
         selectedIdsState.value = emptySet()
     }
 
-    fun setQuery(text: String) {
-        queryState.value = text
-    }
-
     // a new chip clears the selection, so rows the chip just hid can never be bulk-tagged by accident
     fun setFilter(filter: LogFilter) {
         filterState.value = filter
         selectedIdsState.value = emptySet()
     }
 
-    // Apply moves the window and swaps the narrowing in one step; like a chip, it clears the selection
+    // Apply moves the window and swaps the narrowing and search in one step; like a chip, it clears the selection
     fun applyFilters(applied: AppliedFilters) {
         val month = applied.month
         if (month != null) monthState.value = month
         customRangeState.value = applied.customRange
         sheetFiltersState.value = applied.filters
+        queryState.value = applied.search
         selectedIdsState.value = emptySet()
     }
 

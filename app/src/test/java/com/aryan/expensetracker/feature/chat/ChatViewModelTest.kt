@@ -658,4 +658,14 @@ class ChatViewModelTest {
         assertEquals(false, workingDuringRead)
         assertFalse(viewModel.isWorking.value)
     }
+
+    @Test
+    fun `untagged count covers this month and skips tagged rows`() = runTest {
+        transactionDao.rows.add(testRow(1, 45000, "SWIGGY", "2026-12-03"))
+        transactionDao.rows.add(testRow(2, 12000, "UBER", "2026-12-04", tag = "Travel"))
+        transactionDao.rows.add(testRow(3, 9000, "ZOMATO", "2026-10-17"))
+        val viewModel = buildViewModel(FailingLlmClient("unused"))
+
+        assertEquals(1, viewModel.untaggedCount.value)
+    }
 }

@@ -29,6 +29,8 @@ data class ExtraColors(
     val toggleKnob: Color,
     val placeholder: Color,
     val scrim: Color,
+    val reviewPillFill: Color,
+    val reviewPillText: Color,
 )
 
 private val LIGHT_EXTRA_COLORS = ExtraColors(
@@ -48,6 +50,8 @@ private val LIGHT_EXTRA_COLORS = ExtraColors(
     toggleKnob = DesignTokens.SURFACE,
     placeholder = DesignTokens.TEXT_SECONDARY,
     scrim = DesignTokens.SCRIM,
+    reviewPillFill = DesignTokens.REVIEW_PILL_FILL,
+    reviewPillText = DesignTokens.REVIEW_PILL_TEXT,
 )
 
 // the markup swaps the light accent line for the dark green text colour on lines and chevrons
@@ -68,6 +72,8 @@ private val DARK_EXTRA_COLORS = ExtraColors(
     toggleKnob = DesignTokens.DARK_TEXT,
     placeholder = DesignTokens.DARK_PLACEHOLDER,
     scrim = DesignTokens.DARK_SCRIM,
+    reviewPillFill = DesignTokens.DARK_REVIEW_PILL_FILL,
+    reviewPillText = DesignTokens.DARK_REVIEW_PILL_TEXT,
 )
 
 val LocalExtraColors = staticCompositionLocalOf { LIGHT_EXTRA_COLORS }

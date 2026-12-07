@@ -29,6 +29,7 @@ enum class TypeChoice(val label: String, val type: String?) {
 
 // everything the sheet holds as text until Apply; date null = keep the month being viewed
 data class FilterForm(
+    val searchText: String,
     val date: DateChoice?,
     val fromText: String,
     val toText: String,
@@ -41,12 +42,13 @@ data class FilterForm(
 )
 
 // what Apply hands the view model; month null = leave the month alone, customRange set = it overrides
-data class AppliedFilters(val month: YearMonth?, val customRange: DayRange?, val filters: SheetFilters)
+data class AppliedFilters(val month: YearMonth?, val customRange: DayRange?, val filters: SheetFilters, val search: String)
 
-// seeds the sheet from what is applied now; Custom is prefilled with the viewed month so far
+// seeds the sheet from what is applied now, search left empty; Custom is prefilled with the viewed month so far
 fun formFromState(window: LogWindow, filters: SheetFilters, today: LocalDate): FilterForm {
     val range = window.customRange ?: prefillRange(window.month, today)
     return FilterForm(
+        searchText = "",
         date = dateChoiceOf(window, today),
         fromText = range.from.format(FILTER_DATE_FORMATTER),
         toText = range.to.format(FILTER_DATE_FORMATTER),
@@ -59,7 +61,7 @@ fun formFromState(window: LogWindow, filters: SheetFilters, today: LocalDate): F
     )
 }
 
-// what Reset puts in the draft: this month, everything else off
+// what Reset puts in the draft: no search, this month, everything else off
 fun defaultFilterForm(today: LocalDate): FilterForm =
     formFromState(LogWindow(YearMonth.from(today), null), NO_SHEET_FILTERS, today)
 
@@ -75,15 +77,16 @@ fun applyFilterForm(form: FilterForm, today: LocalDate): AppResult<AppliedFilter
         return AppResult.Failure("Min cannot be more than Max.")
     }
     val filters = SheetFilters(form.type.type, form.tags, form.includeUntagged, minPaise, maxPaise, form.methods)
+    val search = form.searchText.trim()
     val thisMonth = YearMonth.from(today)
-    if (form.date == null) return AppResult.Success(AppliedFilters(null, null, filters))
-    if (form.date == DateChoice.THIS_MONTH) return AppResult.Success(AppliedFilters(thisMonth, null, filters))
+    if (form.date == null) return AppResult.Success(AppliedFilters(null, null, filters, search))
+    if (form.date == DateChoice.THIS_MONTH) return AppResult.Success(AppliedFilters(thisMonth, null, filters, search))
     if (form.date == DateChoice.LAST_MONTH) {
-        return AppResult.Success(AppliedFilters(thisMonth.minusMonths(1), null, filters))
+        return AppResult.Success(AppliedFilters(thisMonth.minusMonths(1), null, filters, search))
     }
     val rangeResult = parseRange(form.fromText, form.toText)
     if (rangeResult is AppResult.Failure) return rangeResult
-    return AppResult.Success(AppliedFilters(null, (rangeResult as AppResult.Success).data, filters))
+    return AppResult.Success(AppliedFilters(null, (rangeResult as AppResult.Success).data, filters, search))
 }
 
 private fun dateChoiceOf(window: LogWindow, today: LocalDate): DateChoice? {

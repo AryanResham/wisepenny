@@ -2,7 +2,7 @@ package com.aryan.expensetracker.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// version 3 HANDOFF tokens, light and dark; no other file may write a hex colour
+// version 4 HANDOFF tokens, light and dark; no other file may write a hex colour
 object DesignTokens {
     val BACKGROUND: Color = Color(0xFFFAFBF5)
     val SURFACE: Color = Color(0xFFFFFFFF)
@@ -29,6 +29,9 @@ object DesignTokens {
     val SCRIM: Color = Color(0x73263022)
     // white overlays (quote fill, scope pill, card hairline) are white in both themes
     val OVERLAY_WHITE: Color = Color(0xFFFFFFFF)
+    // the Chat header's "N to review" pill: rgba(82,105,75,0.12) behind #40513B text
+    val REVIEW_PILL_FILL: Color = Color(0x1F52694B)
+    val REVIEW_PILL_TEXT: Color = Color(0xFF40513B)
 
     // dark: HANDOFF "Dark mode"; the off-track is from BalanceDark.dc.html
     val DARK_BACKGROUND: Color = Color(0xFF0F1418)
@@ -53,6 +56,9 @@ object DesignTokens {
     val DARK_TRACK_OFF: Color = Color(0xFF36424B)
     // rgba(0,0,0,0.62)
     val DARK_SCRIM: Color = Color(0x9E000000)
+    // rgba(141,179,140,0.18) behind #A9CBA8 text
+    val DARK_REVIEW_PILL_FILL: Color = Color(0x2E8DB38C)
+    val DARK_REVIEW_PILL_TEXT: Color = Color(0xFFA9CBA8)
 
     // system bars draw nothing behind themselves; the screen's own background shows through
     val SYSTEM_BAR_SCRIM: Int = android.graphics.Color.TRANSPARENT

@@ -25,7 +25,7 @@ private fun appStyle(size: Int, weight: FontWeight, lineHeight: Int): TextStyle 
 
 private val MATERIAL_TYPOGRAPHY = Typography()
 
-// sizes from the HANDOFF: title 28/600, section 17/600, body 15, meta 12-13, labels 11-12; unused slots only change family
+// sizes from the HANDOFF: title 26/600, section 17/600, body 15, meta 12-13, labels 11-12; unused slots only change family
 val AppTypography: Typography = Typography(
     displayLarge = MATERIAL_TYPOGRAPHY.displayLarge.copy(fontFamily = AppFontFamily),
     displayMedium = MATERIAL_TYPOGRAPHY.displayMedium.copy(fontFamily = AppFontFamily),
@@ -33,7 +33,7 @@ val AppTypography: Typography = Typography(
     headlineSmall = MATERIAL_TYPOGRAPHY.headlineSmall.copy(fontFamily = AppFontFamily),
     titleLarge = MATERIAL_TYPOGRAPHY.titleLarge.copy(fontFamily = AppFontFamily),
     displaySmall = appStyle(36, FontWeight.SemiBold, 36).copy(letterSpacing = (-0.72).sp),
-    headlineMedium = appStyle(28, FontWeight.SemiBold, 34).copy(letterSpacing = (-0.56).sp),
+    headlineMedium = appStyle(26, FontWeight.SemiBold, 32).copy(letterSpacing = (-0.52).sp),
     titleMedium = appStyle(17, FontWeight.SemiBold, 22),
     titleSmall = appStyle(15, FontWeight.SemiBold, 20),
     bodyLarge = appStyle(15, FontWeight.Normal, 20),

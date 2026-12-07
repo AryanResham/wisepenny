@@ -1,9 +1,11 @@
 package com.aryan.expensetracker.feature.chat
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -27,7 +29,7 @@ import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 // one entry in the chat header's three-dots menu; a screen reachable from chat is one of these
 data class ChatMenuItem(val label: String, val onClick: () -> Unit)
 
-// Chat.dc.html line 33: a 44dp button with the three dots; no items means no button at all
+// Chat.dc.html line 35: a 44dp outlined round button with the three dots; no items means no button at all
 @Composable
 fun ChatMenu(items: List<ChatMenuItem>) {
     if (items.isEmpty()) return
@@ -36,7 +38,9 @@ fun ChatMenu(items: List<ChatMenuItem>) {
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                 .clickable(role = Role.Button) { isOpen = true }
                 .semantics { contentDescription = "More" },
             contentAlignment = Alignment.Center,

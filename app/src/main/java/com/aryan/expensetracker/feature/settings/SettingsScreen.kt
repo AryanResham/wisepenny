@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
+import com.aryan.expensetracker.feature.common.HeaderText
+import com.aryan.expensetracker.feature.common.PageHeader
+import com.aryan.expensetracker.feature.common.TopFade
 import com.aryan.expensetracker.feature.onboarding.hasRequiredPermissions
 
 private const val TAG = "SettingsScreen"
@@ -52,26 +56,22 @@ fun SettingsScreen(onOpenBanks: () -> Unit) {
         onPauseOrDispose {}
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(top = 20.dp, bottom = 20.dp),
-    ) {
-        Text(
-            "Settings",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-        )
-        ProfileCard(state.name) { openDialog = SettingsDialog.NAME }
-        SectionLabel("Appearance")
-        SettingsCard { ThemeRow(state.isDarkMode, viewModel::setDarkMode) }
-        CaptureSection(state, viewModel::setCaptureOn, onOpenBanks)
-        AiSection(state, onEditKey = { openDialog = SettingsDialog.KEY }, onToggleShown = viewModel::toggleKeyShown)
-        DataSection(state, onReRead = { openDialog = SettingsDialog.REREAD }, onDelete = { openDialog = SettingsDialog.DELETE })
-        val notice = state.notice
-        if (notice != null) Footnote(notice, MaterialTheme.typography.bodySmall)
+    // the header stays put; the cards scroll under its fade
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        PageHeader(HeaderText("Settings", "Preferences and data"))
+        Box(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 20.dp)) {
+                ProfileCard(state.name) { openDialog = SettingsDialog.NAME }
+                SectionLabel("Appearance")
+                SettingsCard { ThemeRow(state.isDarkMode, viewModel::setDarkMode) }
+                CaptureSection(state, viewModel::setCaptureOn, onOpenBanks)
+                AiSection(state, onEditKey = { openDialog = SettingsDialog.KEY }, onToggleShown = viewModel::toggleKeyShown)
+                DataSection(state, onReRead = { openDialog = SettingsDialog.REREAD }, onDelete = { openDialog = SettingsDialog.DELETE })
+                val notice = state.notice
+                if (notice != null) Footnote(notice, MaterialTheme.typography.bodySmall)
+            }
+            TopFade()
+        }
     }
 
     SettingsDialogs(openDialog, viewModel) { openDialog = null }

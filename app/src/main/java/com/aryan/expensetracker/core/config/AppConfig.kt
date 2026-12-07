@@ -140,6 +140,9 @@ object AppConfig {
     const val SWIPE_REPLY_TRIGGER_DP: Float = 56f
     const val SWIPE_REPLY_MAX_DP: Float = 80f
     const val SWIPE_REPLY_DRAG_FACTOR: Float = 0.5f
+
+    // the design's 40px header top includes the status bar; the app scaffold already pads that, so only 12 is added
+    const val PAGE_HEADER_TOP_DP: Float = 12f
     // the reply arrow grows from this scale to full size as the drag reaches the trigger
     const val SWIPE_REPLY_ICON_MIN_SCALE: Float = 0.6f
 

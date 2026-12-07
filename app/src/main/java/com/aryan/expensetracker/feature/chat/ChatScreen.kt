@@ -1,22 +1,15 @@
 package com.aryan.expensetracker.feature.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,13 +28,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aryan.expensetracker.core.ExpenseTrackerApp
-import com.aryan.expensetracker.core.ui.theme.LineIcons
-import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
+import com.aryan.expensetracker.feature.common.HeaderText
+import com.aryan.expensetracker.feature.common.PageHeader
+import com.aryan.expensetracker.feature.common.TopFade
 
 private const val EMPTY_PROMPT =
     "Drop a note like \"120 chai, 80 auto\". It gets matched to your bank SMS.\n" +
         "Ask a question and end it with ?"
 private const val EMPTY_FOOTNOTE = "Notes are saved on this phone."
+private const val HEADER_NOTE = "Drop notes. Matched to your transactions."
 
 // the quick log: notes become matched entries, questions go to the tool loop, history is kept
 @Composable
@@ -51,6 +46,7 @@ fun ChatScreen(onOpenTransaction: (Long) -> Unit, menuItems: List<ChatMenuItem>)
     val isWorking by viewModel.isWorking.collectAsState()
     val replyTarget by viewModel.replyTarget.collectAsState()
     val hint by viewModel.hint.collectAsState()
+    val untaggedCount by viewModel.untaggedCount.collectAsState()
     var draft by rememberSaveable { mutableStateOf("") }
     val cardActions = remember(viewModel, onOpenTransaction) {
         NoteCardActions(
@@ -77,13 +73,14 @@ fun ChatScreen(onOpenTransaction: (Long) -> Unit, menuItems: List<ChatMenuItem>)
     )
 
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        ChatHeader(menuItems)
+        ChatHeader(untaggedCount, menuItems)
         Box(modifier = Modifier.weight(1f)) {
             if (thread.isEmpty()) {
                 EmptyState(viewModel.hasApiKey)
             } else {
                 ThreadList(thread, viewModel, cardActions, isReplying = replyTarget != null)
             }
+            TopFade()
         }
         ChatInputBar(inputState, inputActions)
     }
@@ -107,20 +104,15 @@ private fun rememberChatViewModel(): ChatViewModel {
     )
 }
 
-// one 56dp row: a small sparkle, the title, the three-dots menu; the empty state carries the how-to text
+// the shared page header; the pill counts what is left to tag and hides at zero
 @Composable
-private fun ChatHeader(menuItems: List<ChatMenuItem>) {
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(LineIcons.Sparkle, contentDescription = null, tint = LocalExtraColors.current.greenText, modifier = Modifier.size(20.dp))
-            Text(text = "Quick log", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            ChatMenu(menuItems)
-        }
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+private fun ChatHeader(untaggedCount: Int, menuItems: List<ChatMenuItem>) {
+    val pill = if (untaggedCount > 0) "$untaggedCount to review" else null
+    val text = HeaderText("Chat", HEADER_NOTE, pill)
+    if (menuItems.isEmpty()) {
+        PageHeader(text)
+    } else {
+        PageHeader(text) { ChatMenu(menuItems) }
     }
 }
 

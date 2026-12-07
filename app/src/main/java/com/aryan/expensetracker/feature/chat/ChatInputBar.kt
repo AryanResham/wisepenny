@@ -41,7 +41,7 @@ import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.ui.theme.LineIcons
 import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
-private const val INPUT_PLACEHOLDER = "Amount, what for, when · e.g. 80 auto today"
+private const val INPUT_PLACEHOLDER = "Amount, date and description"
 
 data class InputState(
     val draft: String,
@@ -155,6 +155,8 @@ private fun InputRow(state: InputState, actions: InputActions) {
                             text = INPUT_PLACEHOLDER,
                             style = MaterialTheme.typography.bodyLarge,
                             color = LocalExtraColors.current.placeholder,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     innerField()

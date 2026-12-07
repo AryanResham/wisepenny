@@ -94,4 +94,19 @@ class TransactionsViewModelTest {
 
         assertNull(viewModel.untaggedCount.value)
     }
+
+    @Test
+    fun `search applied from the filters sheet narrows the list and is kept as the query`() = runTest {
+        val now = System.currentTimeMillis()
+        val swiggy = testRow(1, 45000, "SWIGGY", "2026-10-17").copy(occurredAt = now)
+        transactionDao.rows.add(swiggy)
+        transactionDao.rows.add(testRow(2, 30000, "ZOMATO", "2026-10-17").copy(occurredAt = now))
+        val viewModel = buildViewModel()
+
+        viewModel.applyFilters(AppliedFilters(null, null, NO_SHEET_FILTERS, "swig"))
+        advanceUntilIdle()
+
+        assertEquals("swig", viewModel.query.value)
+        assertEquals(listOf(swiggy), viewModel.visibleRows.value)
+    }
 }

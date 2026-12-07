@@ -143,8 +143,8 @@ Verifier (a fresh agent that did not write the code):
 
 ## 11. UI design
 
-The source is `design-handoff/version 3/` (HANDOFF.md, screens/*.dc.html and their *Dark.dc.html twins, as markup).
-Versions 1 and 2 are superseded.
+The source is `design-handoff/version 4/` (HANDOFF.md, pics/*.png, screens/*.dc.html and their *Dark.dc.html twins, as markup).
+Versions 1 to 3 are superseded.
 
 - Tokens live in ONE file: `core/ui/theme/DesignTokens.kt`. `Theme.kt` maps them into the Material colour scheme
   (every role set, so no Material default purple leaks) plus `LocalExtraColors` for the few tokens Material has no role for.

@@ -123,6 +123,7 @@ private fun FilterSections(form: FilterForm, modifier: Modifier, onChange: (Filt
         modifier = modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        SearchField(form.searchText, { text -> onChange(form.copy(searchText = text)) }, Modifier.fillMaxWidth())
         DateSection(form, onChange)
         FilterSection("Type") {
             FilterSegments(TypeChoice.entries.map { it.label }, form.type.ordinal) { index ->

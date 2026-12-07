@@ -2,6 +2,7 @@ package com.aryan.expensetracker.feature.transactions
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,7 +34,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
-import com.aryan.expensetracker.feature.common.MonthSummary
+import com.aryan.expensetracker.feature.common.TopFade
 import com.aryan.expensetracker.feature.common.formatMonthName
 import java.time.LocalDate
 import java.time.YearMonth
@@ -41,12 +42,9 @@ import java.time.ZoneId
 
 // what the list needs, gathered so LogList stays at two parameters
 private data class LogListContent(
-    val summary: MonthSummary,
     val rows: List<TransactionEntity>,
     val selectedIds: Set<Long>,
     val emptyMessage: String?,
-    val scope: CardScope,
-    val rangeLabel: String?,
 )
 
 // the taps the log can send out of itself, gathered so LogContent stays at three parameters
@@ -113,7 +111,7 @@ private fun rememberTransactionsViewModel(): TransactionsViewModel {
     )
 }
 
-// the fixed top (header, search, chips) over the scrolling card and days
+// the fixed top (header, pinned spending card, chips) over the scrolling days
 @Composable
 private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, callbacks: LogCallbacks) {
     val summary by viewModel.summary.collectAsState()
@@ -129,6 +127,8 @@ private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, cal
     val sheetFilters by viewModel.sheetFilters.collectAsState()
     val rangeLabel = window.customRange?.let { formatRangeLabel(it) }
     val isFiltered = hasSheetFilters(sheetFilters, window)
+    // search lives in the sheet now, so an active one lights the button too
+    val chipState = ChipRowState(filter, untaggedCount, hasCash, isFiltered || query.isNotBlank())
     val emptyContext = EmptyContext(
         query,
         rangeLabel ?: formatMonthName(summary.month),
@@ -139,23 +139,31 @@ private fun LogContent(viewModel: TransactionsViewModel, modifier: Modifier, cal
 
     Column(modifier = modifier.fillMaxSize()) {
         LogHeader(summary, rangeLabel, viewModel::changeMonth)
-        LogSearchRow(query, isFiltered, SearchRowActions(viewModel::setQuery, callbacks.onOpenFilters))
-        QuickFilterChips(filter, untaggedCount, hasCash, viewModel::setFilter)
-        LogList(
-            content = LogListContent(summary, visibleRows, selectedIds, emptyMessage, CardScope(filter, hasCash), rangeLabel),
-            callbacks = DayCardCallbacks(callbacks.onOpen, viewModel::toggleSelection, viewModel::startSelection),
-            onCompareBalances = callbacks.onCompareBalances,
-        )
+        Box(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
+            SpendingCard(SpendingCardContent(summary, CardScope(filter, hasCash), rangeLabel)) {
+                callbacks.onCompareBalances(summary.month)
+            }
+        }
+        QuickFilterChips(chipState, ChipRowActions(viewModel::setFilter, callbacks.onOpenFilters))
+        // the fade sits over the top of the list, under the chips, so days dissolve instead of being cut
+        Box(modifier = Modifier.weight(1f)) {
+            LogList(
+                content = LogListContent(visibleRows, selectedIds, emptyMessage),
+                callbacks = DayCardCallbacks(callbacks.onOpen, viewModel::toggleSelection, viewModel::startSelection),
+            )
+            TopFade()
+        }
     }
 }
 
-// seeds the draft from what is applied now; a fresh draft each time the sheet opens
+// seeds the draft, search included, from what is applied now; a fresh draft each time the sheet opens
 @Composable
 private fun FilterSheetHost(viewModel: TransactionsViewModel, onClose: () -> Unit) {
     val window by viewModel.window.collectAsState()
     val sheetFilters by viewModel.sheetFilters.collectAsState()
+    val query by viewModel.query.collectAsState()
     FiltersSheet(
-        initial = formFromState(window, sheetFilters, LocalDate.now()),
+        initial = formFromState(window, sheetFilters, LocalDate.now()).copy(searchText = query),
         onApply = { applied ->
             viewModel.applyFilters(applied)
             onClose()
@@ -199,21 +207,16 @@ private fun BulkSheet(
     )
 }
 
-// one lazy item per day keeps thousands of search hits cheap; the spending card scrolls with the days
+// one lazy item per day keeps thousands of search hits cheap
 @Composable
-private fun LogList(content: LogListContent, callbacks: DayCardCallbacks, onCompareBalances: (YearMonth) -> Unit) {
+private fun LogList(content: LogListContent, callbacks: DayCardCallbacks) {
     val zone = ZoneId.systemDefault()
     val groups = remember(content.rows) { groupRowsByDay(content.rows, zone) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item(key = "spending") {
-            SpendingCard(SpendingCardContent(content.summary, content.scope, content.rangeLabel)) {
-                onCompareBalances(content.summary.month)
-            }
-        }
         val emptyMessage = content.emptyMessage
         if (emptyMessage != null) {
             item(key = "empty") { EmptyMessage(emptyMessage) }

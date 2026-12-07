@@ -8,8 +8,12 @@ import com.aryan.expensetracker.core.db.entity.ChatItemEntity
 import com.aryan.expensetracker.core.db.entity.ChatMessageEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.core.result.AppResult
+import com.aryan.expensetracker.feature.transactions.LogWindow
 import com.aryan.expensetracker.feature.transactions.TransactionDao
+import com.aryan.expensetracker.feature.transactions.countUntaggedThisMonth
+import com.aryan.expensetracker.feature.transactions.windowBounds
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -82,6 +86,10 @@ class ChatViewModel(
         buildThread(ThreadInput(loadedMessages, loadedItems, rows, lines, session.first, session.second, clock))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    // the header's "N to review": this month's untagged rows, by the same rule as the Log's Untagged chip
+    val untaggedCount: StateFlow<Int> = observeUntaggedCount()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
     private val isWorkingState = MutableStateFlow(false)
     val isWorking: StateFlow<Boolean> = isWorkingState.asStateFlow()
 
@@ -152,6 +160,13 @@ class ChatViewModel(
     }
 
     // Step 1: refuse what cannot be sent; Step 2: route it before any model call; a date reply needs no key
+    private fun observeUntaggedCount(): Flow<Int> {
+        val month = YearMonth.from(clock.today())
+        val bounds = windowBounds(LogWindow(month, null), clock.zone)
+        return deps.transactionDao.observeBetween(bounds.fromMillis, bounds.toMillis)
+            .map { rows -> countUntaggedThisMonth(rows, month, month) ?: 0 }
+    }
+
     private fun takeRoute(text: String): ChatRoute? {
         val question = text.trim()
         if (question.isEmpty() || isWorkingState.value) return null
