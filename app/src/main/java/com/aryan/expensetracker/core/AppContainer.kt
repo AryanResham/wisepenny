@@ -19,6 +19,7 @@ import com.aryan.expensetracker.core.net.AndroidNetworkChecker
 import com.aryan.expensetracker.core.net.NetworkChecker
 import com.aryan.expensetracker.core.prefs.AppPrefs
 import com.aryan.expensetracker.core.prefs.ThemeSetting
+import com.aryan.expensetracker.core.prefs.isPhoneInDarkMode
 import com.aryan.expensetracker.feature.balances.BalanceReminder
 import com.aryan.expensetracker.feature.balances.BalanceSnapshotDao
 import com.aryan.expensetracker.feature.balances.MonthBalanceDao
@@ -103,7 +104,7 @@ class AppContainer(context: Context) {
 
     val appPrefs: AppPrefs = AppPrefs(context)
 
-    val themeSetting: ThemeSetting = ThemeSetting(appPrefs)
+    val themeSetting: ThemeSetting = ThemeSetting(appPrefs, isPhoneInDarkMode(context))
 
     val balanceReminder: BalanceReminder = WorkManagerBalanceReminder(context.applicationContext, appPrefs)
 

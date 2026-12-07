@@ -36,7 +36,7 @@ import com.aryan.expensetracker.feature.onboarding.hasRequiredPermissions
 private const val TAG = "SettingsScreen"
 private const val REREAD_SUBTITLE = "Picks up messages missed earlier. Nothing is duplicated."
 
-private enum class SettingsDialog { NAME, KEY, DELETE }
+private enum class SettingsDialog { NAME, KEY, REREAD, DELETE }
 
 @Composable
 fun SettingsScreen(onOpenBanks: () -> Unit) {
@@ -66,10 +66,10 @@ fun SettingsScreen(onOpenBanks: () -> Unit) {
         )
         ProfileCard(state.name) { openDialog = SettingsDialog.NAME }
         SectionLabel("Appearance")
-        SettingsCard { ThemeRow(state.themeMode, viewModel::pickTheme) }
+        SettingsCard { ThemeRow(state.isDarkMode, viewModel::setDarkMode) }
         CaptureSection(state, viewModel::setCaptureOn, onOpenBanks)
         AiSection(state, onEditKey = { openDialog = SettingsDialog.KEY }, onToggleShown = viewModel::toggleKeyShown)
-        DataSection(state, onReRead = viewModel::reReadInbox, onDelete = { openDialog = SettingsDialog.DELETE })
+        DataSection(state, onReRead = { openDialog = SettingsDialog.REREAD }, onDelete = { openDialog = SettingsDialog.DELETE })
         val notice = state.notice
         if (notice != null) Footnote(notice, MaterialTheme.typography.bodySmall)
     }
@@ -134,6 +134,7 @@ private fun SettingsDialogs(open: SettingsDialog?, viewModel: SettingsViewModel,
             val onRemove = if (state.savedKey.isBlank()) null else ({ viewModel.saveKey(""); onClose() })
             ApiKeyDialog(KeyDialogActions(onSave = { viewModel.saveKey(it); onClose() }, onRemove, onCancel = onClose))
         }
+        SettingsDialog.REREAD -> ReReadDialog(onConfirm = { viewModel.reReadInbox(); onClose() }, onCancel = onClose)
         SettingsDialog.DELETE -> DeleteAllDialog(onConfirm = { viewModel.deleteAll(); onClose() }, onCancel = onClose)
         null -> Unit
     }

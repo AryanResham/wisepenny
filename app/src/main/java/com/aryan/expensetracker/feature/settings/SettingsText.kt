@@ -6,6 +6,9 @@ import java.util.Locale
 // what the capture row's subtitle depends on
 data class CaptureLine(val hasPermission: Boolean, val isOn: Boolean, val detected: List<String>)
 
+// the switch's state as the stored theme value; there is no "follow the phone" any more
+fun themeModeFor(isDark: Boolean): String = if (isDark) AppConfig.THEME_DARK else AppConfig.THEME_LIGHT
+
 fun profileNameOf(stored: String): String = stored.trim().ifBlank { AppConfig.PROFILE_FALLBACK_NAME }
 
 fun profileInitialOf(stored: String): String = profileNameOf(stored).take(1).uppercase(Locale.ROOT)

@@ -332,10 +332,11 @@ object AppConfig {
     const val CATCH_UP_NOTIFICATION_ID: Int = 1502
     const val CATCH_UP_NOTIFICATION_TITLE: String = "Reading your bank SMS"
 
-    // the theme choice stored in prefs: follow the phone, or pin one palette
-    const val THEME_SYSTEM: String = "SYSTEM"
+    // the theme stored in prefs; the first launch takes the phone's theme, then the Settings switch decides
     const val THEME_LIGHT: String = "LIGHT"
     const val THEME_DARK: String = "DARK"
+    // how long the theme switch's knob takes to slide across
+    const val THEME_TOGGLE_ANIM_MILLIS: Int = 220
 
     // the settings screen: a profile name is cut to this; a saved key shows only its last few characters
     const val PROFILE_NAME_MAX_CHARS: Int = 30

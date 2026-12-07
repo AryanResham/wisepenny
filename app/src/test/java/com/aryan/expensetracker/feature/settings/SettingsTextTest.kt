@@ -1,9 +1,16 @@
 package com.aryan.expensetracker.feature.settings
 
+import com.aryan.expensetracker.core.config.AppConfig
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SettingsTextTest {
+
+    @Test
+    fun theSwitchMapsToLightOrDark() {
+        assertEquals(AppConfig.THEME_DARK, themeModeFor(isDark = true))
+        assertEquals(AppConfig.THEME_LIGHT, themeModeFor(isDark = false))
+    }
 
     @Test
     fun aBlankNameFallsBackToYouAndANameIsTrimmed() {

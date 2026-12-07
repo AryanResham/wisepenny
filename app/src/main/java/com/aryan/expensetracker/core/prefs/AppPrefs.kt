@@ -83,8 +83,8 @@ class AppPrefs(context: Context) {
         preferences.edit().putInt(KEY_BANK_SET_VERSION, version).apply()
     }
 
-    fun getThemeMode(): String =
-        preferences.getString(KEY_THEME_MODE, AppConfig.THEME_SYSTEM) ?: AppConfig.THEME_SYSTEM
+    // "" until ThemeSetting resolves it to LIGHT or DARK on first launch
+    fun getThemeMode(): String = preferences.getString(KEY_THEME_MODE, "").orEmpty()
 
     fun setThemeMode(mode: String) {
         preferences.edit().putString(KEY_THEME_MODE, mode).apply()

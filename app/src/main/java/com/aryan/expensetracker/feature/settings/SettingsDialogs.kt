@@ -17,6 +17,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
+private const val REREAD_BODY =
+    "This scans your whole SMS inbox again in the background. Messages already saved are skipped, so nothing " +
+        "is duplicated."
 private const val DELETE_BODY =
     "This deletes every transaction, tag, note, chat message, cash entry, balance and recurring charge on this " +
         "phone. Your theme and API key are kept. Bank SMS are then read again from your inbox."
@@ -79,6 +82,19 @@ fun ApiKeyDialog(actions: KeyDialogActions) {
             }
         },
         dismissButton = { DialogButton("Cancel", actions.onCancel) },
+    )
+}
+
+// both data actions ask first; a re-read is safe but runs long, so it is never a stray tap
+@Composable
+fun ReReadDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("Re-read SMS inbox?") },
+        text = { Text(REREAD_BODY) },
+        confirmButton = { DialogButton("Re-read", onConfirm) },
+        dismissButton = { DialogButton("Cancel", onCancel) },
     )
 }
 

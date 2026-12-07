@@ -41,7 +41,7 @@ import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.ui.theme.LineIcons
 import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 
-private const val INPUT_PLACEHOLDER = "120 chai, 80 auto to college"
+private const val INPUT_PLACEHOLDER = "Amount, what for, when · e.g. 80 auto today"
 
 data class InputState(
     val draft: String,

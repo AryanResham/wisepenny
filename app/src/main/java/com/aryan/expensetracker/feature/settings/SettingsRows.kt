@@ -1,5 +1,7 @@
 package com.aryan.expensetracker.feature.settings
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,9 +13,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -22,12 +26,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aryan.expensetracker.core.config.AppConfig
@@ -37,13 +43,8 @@ import com.aryan.expensetracker.core.ui.theme.LocalExtraColors
 // a row's text: the title, an optional sub-line, and a title colour other than the default (the red delete row)
 data class RowLabel(val title: String, val subtitle: String? = null, val titleColor: Color? = null)
 
-private data class ThemeOption(val mode: String, val label: String)
-
-private val THEME_OPTIONS = listOf(
-    ThemeOption(AppConfig.THEME_SYSTEM, "System"),
-    ThemeOption(AppConfig.THEME_LIGHT, "Light"),
-    ThemeOption(AppConfig.THEME_DARK, "Dark"),
-)
+// the knob's slide: track 56 minus 2 x 3 padding minus the 26 knob
+private val THEME_KNOB_TRAVEL = 24.dp
 
 @Composable
 fun SectionLabel(text: String) {
@@ -83,10 +84,16 @@ fun SettingsDivider() {
 // one 56dp row: title and sub-line on the left, whatever the caller puts on the right; tappable only with onClick
 @Composable
 fun SettingsRow(label: RowLabel, onClick: (() -> Unit)?, trailing: @Composable RowScope.() -> Unit = {}) {
-    val colors = MaterialTheme.colorScheme
     val tappable = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    RowShell(label, tappable, trailing)
+}
+
+// the shared layout; action carries the row's click or toggle semantics
+@Composable
+private fun RowShell(label: RowLabel, action: Modifier, trailing: @Composable RowScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).then(tappable).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).then(action).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -141,38 +148,41 @@ private fun SettingsSwitch(isOn: Boolean, onToggle: (Boolean) -> Unit) {
     )
 }
 
-// "Theme" with System / Light / Dark; the track and the picked segment copy the tag summary's mode toggle
+// a day/night switch: knob left with a sun is Light, knob right with a moon is Dark; the whole row toggles
 @Composable
-fun ThemeRow(mode: String, onPick: (String) -> Unit) {
-    SettingsRow(RowLabel("Theme"), onClick = null) {
-        Row(
-            modifier = Modifier
-                .weight(1.6f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            for (option in THEME_OPTIONS) ThemeSegment(option, option.mode == mode, onPick)
-        }
-    }
+fun ThemeRow(isDark: Boolean, onToggle: (Boolean) -> Unit) {
+    val action = Modifier
+        .toggleable(value = isDark, role = Role.Switch, onValueChange = onToggle)
+        .semantics { contentDescription = "Dark mode" }
+    RowShell(RowLabel("Theme", if (isDark) "Dark" else "Light"), action) { ThemeSwitch(isDark) }
 }
 
+// the track takes the text colour and the knob the surface, so the pair inverts with the theme it picks
 @Composable
-private fun RowScope.ThemeSegment(option: ThemeOption, isSelected: Boolean, onPick: (String) -> Unit) {
-    val extra = LocalExtraColors.current
-    val shape = RoundedCornerShape(10.dp)
-    val base = Modifier.weight(1f).heightIn(min = 36.dp)
-    val surfaced = if (isSelected) base.shadow(1.dp, shape).background(extra.selectedSegment, shape) else base
+private fun ThemeSwitch(isDark: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val knobOffset by animateDpAsState(
+        targetValue = if (isDark) THEME_KNOB_TRAVEL else 0.dp,
+        animationSpec = tween(AppConfig.THEME_TOGGLE_ANIM_MILLIS),
+        label = "themeKnob",
+    )
     Box(
-        modifier = surfaced.clip(shape).selectable(selected = isSelected, role = Role.Tab) { onPick(option.mode) },
-        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = 56.dp, height = 32.dp)
+            .clip(CircleShape)
+            .background(colors.onSurface)
+            .padding(3.dp),
     ) {
-        Text(
-            text = option.label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (isSelected) MaterialTheme.colorScheme.onSurface else extra.greenText,
-        )
+        Box(
+            modifier = Modifier.offset(x = knobOffset).size(26.dp).clip(CircleShape).background(colors.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (isDark) LineIcons.Moon else LineIcons.Sun,
+                contentDescription = null,
+                tint = LocalExtraColors.current.greenText,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }

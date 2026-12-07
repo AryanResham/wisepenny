@@ -43,6 +43,14 @@ object LineIcons {
         "M4 7h10M18 7h2M4 17h4M12 17h8M18 7a2 2 0 1 1-4 0a2 2 0 1 1 4 0M12 17a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
         1.8f,
     )
+    // the theme switch's knob: a sun (light) with a ring r=4 and eight rays, a crescent moon (dark)
+    val Sun: ImageVector = strokeIcon(
+        "Sun",
+        "M16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5" +
+            "M5.3 5.3l1.75 1.75M16.95 16.95l1.75 1.75M5.3 18.7l1.75-1.75M16.95 7.05l1.75-1.75",
+        2f,
+    )
+    val Moon: ImageVector = strokeIcon("Moon", "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z", 2f)
     val ChevronUp: ImageVector = strokeIcon("ChevronUp", "M6 15l6-6 6 6", 2f)
     val ChevronDown: ImageVector = strokeIcon("ChevronDown", "M6 9l6 6 6-6", 2f)
     // Chat.dc.html's three dots are filled circles of radius 1.6, not strokes

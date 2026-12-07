@@ -149,7 +149,8 @@ Versions 1 and 2 are superseded.
 - Tokens live in ONE file: `core/ui/theme/DesignTokens.kt`. `Theme.kt` maps them into the Material colour scheme
   (every role set, so no Material default purple leaks) plus `LocalExtraColors` for the few tokens Material has no role for.
 - Screens read colours from `MaterialTheme.colorScheme` or `LocalExtraColors.current` only, and text styles from `MaterialTheme.typography`.
-- Light and dark. The app follows the system theme by default; Settings can pin Light or Dark (AppConfig.THEME_*).
+- Light and dark. The first launch takes the phone's theme; after that the Settings day/night switch decides
+  (AppConfig.THEME_LIGHT / THEME_DARK). There is no "follow the system" option.
   No dynamic (wallpaper) colour.
 - Both palettes live in DesignTokens.kt (dark tokens prefixed DARK_). Theme.kt builds one ColorScheme and one
   ExtraColors per theme, every role set.

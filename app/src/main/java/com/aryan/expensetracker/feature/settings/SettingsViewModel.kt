@@ -11,6 +11,7 @@ import com.aryan.expensetracker.core.AppContainer
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.prefs.AppPrefs
 import com.aryan.expensetracker.core.prefs.ThemeSetting
+import com.aryan.expensetracker.core.prefs.isDarkMode
 import com.aryan.expensetracker.core.result.AppResult
 import com.aryan.expensetracker.pipeline.capture.InboxBankCounter
 import com.aryan.expensetracker.pipeline.capture.InboxCatchUpScheduler
@@ -36,7 +37,7 @@ data class SettingsDeps(
 
 data class SettingsUiState(
     val name: String = "",
-    val themeMode: String = AppConfig.THEME_SYSTEM,
+    val isDarkMode: Boolean = false,
     val isCaptureOn: Boolean = true,
     val hasSmsPermission: Boolean = false,
     val bankCounts: Map<String, Int> = emptyMap(),
@@ -57,7 +58,7 @@ class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
         uiState.update {
             it.copy(
                 name = appPrefs.getProfileName(),
-                themeMode = deps.themeSetting.mode.value,
+                isDarkMode = isDarkMode(deps.themeSetting.mode.value),
                 isCaptureOn = appPrefs.isSmsCaptureOn(),
                 hasSmsPermission = hasPermission,
                 disabledBankIds = appPrefs.getDisabledBankIds(),
@@ -77,9 +78,9 @@ class SettingsViewModel(private val deps: SettingsDeps) : ViewModel() {
         uiState.update { it.copy(name = trimmed) }
     }
 
-    fun pickTheme(mode: String) {
-        deps.themeSetting.set(mode)
-        uiState.update { it.copy(themeMode = mode) }
+    fun setDarkMode(isDark: Boolean) {
+        deps.themeSetting.set(themeModeFor(isDark))
+        uiState.update { it.copy(isDarkMode = isDark) }
     }
 
     // the read mark did not move while off, so a normal catch-up picks up everything that arrived meanwhile
