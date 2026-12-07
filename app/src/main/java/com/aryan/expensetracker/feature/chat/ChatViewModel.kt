@@ -43,9 +43,11 @@ data class ChatDeps(
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(
     private val deps: ChatDeps,
-    val hasApiKey: Boolean,
+    private val keyCheck: () -> Boolean,
     private val clock: ChatClock = ChatClock.SYSTEM,
 ) : ViewModel() {
+    // asked each time, so a key saved in Settings counts without a restart
+    val hasApiKey: Boolean get() = keyCheck()
     private val chatDao = deps.chatDao
     private val askSession = deps.askSession
     private val replyEditor = deps.replyEditor

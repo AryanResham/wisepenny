@@ -28,9 +28,10 @@ private data class TabItem(val route: String, val label: String, val icon: Image
 private val TABS = listOf(
     TabItem(Routes.TRANSACTIONS, "Log", LineIcons.ListBullets),
     TabItem(Routes.CHAT, "Chat", LineIcons.Chat),
+    TabItem(Routes.SETTINGS, "Settings", LineIcons.Gear),
 )
 
-// two tabs, a soft pill behind the active icon; 64dp not 80, with the gesture inset padded below the bar, not inside it
+// three tabs, a soft pill behind the active icon; 64dp not 80, with the gesture inset padded below the bar, not inside it
 @Composable
 fun AppBottomBar(currentRoute: String, onSelect: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme

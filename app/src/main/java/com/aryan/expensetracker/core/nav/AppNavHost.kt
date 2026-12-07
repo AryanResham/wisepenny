@@ -22,6 +22,8 @@ import com.aryan.expensetracker.feature.chat.ChatScreen
 import com.aryan.expensetracker.feature.onboarding.OnboardingScreen
 import com.aryan.expensetracker.feature.onboarding.hasRequiredPermissions
 import com.aryan.expensetracker.feature.recurring.RecurringScreen
+import com.aryan.expensetracker.feature.settings.BanksScreen
+import com.aryan.expensetracker.feature.settings.SettingsScreen
 import com.aryan.expensetracker.feature.tags.TagSummaryScreen
 import com.aryan.expensetracker.feature.transactions.TransactionDetailScreen
 import com.aryan.expensetracker.feature.transactions.TransactionsScreen
@@ -37,6 +39,9 @@ object Routes {
     const val TAG_SUMMARY: String = "tag-summary"
     const val RECURRING: String = "recurring"
 
+    const val SETTINGS: String = "settings"
+    const val BANKS: String = "settings/banks"
+
     const val ARG_MONTH: String = "month"
     const val BALANCES: String = "balances/{$ARG_MONTH}"
 
@@ -50,7 +55,7 @@ private const val RECURRING_LABEL: String = "Recurring charges"
 
 // screens pushed over a tab carry their own back arrow, so no tabs show under them
 private val ROUTES_WITHOUT_TABS: Set<String> = setOf(
-    Routes.ONBOARDING, Routes.TRANSACTION_DETAIL, Routes.TAG_SUMMARY, Routes.RECURRING, Routes.BALANCES,
+    Routes.ONBOARDING, Routes.TRANSACTION_DETAIL, Routes.TAG_SUMMARY, Routes.RECURRING, Routes.BALANCES, Routes.BANKS,
 )
 
 @Composable
@@ -94,6 +99,10 @@ fun AppNavHost() {
                 )
             }
             composable(Routes.RECURRING) { RecurringScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(onOpenBanks = { navController.navigate(Routes.BANKS) { launchSingleTop = true } })
+            }
+            composable(Routes.BANKS) { BanksScreen(onBack = { navController.popBackStack() }) }
             composable(
                 route = Routes.TRANSACTION_DETAIL,
                 arguments = listOf(navArgument(Routes.ARG_TRANSACTION_ID) { type = NavType.LongType }),

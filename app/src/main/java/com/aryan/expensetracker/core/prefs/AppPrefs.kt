@@ -15,6 +15,10 @@ private const val KEY_BALANCE_REMINDER_ON = "balanceReminderOn"
 private const val KEY_LAST_BALANCE_REMINDER_MONTH = "lastBalanceReminderMonth"
 private const val KEY_BANK_SET_VERSION = "bankSetVersion"
 private const val KEY_THEME_MODE = "themeMode"
+private const val KEY_PROFILE_NAME = "profileName"
+private const val KEY_GEMINI_API_KEY = "geminiApiKey"
+private const val KEY_SMS_CAPTURE_ON = "smsCaptureOn"
+private const val KEY_DISABLED_BANK_IDS = "disabledBankIds"
 
 class AppPrefs(context: Context) {
 
@@ -84,6 +88,49 @@ class AppPrefs(context: Context) {
 
     fun setThemeMode(mode: String) {
         preferences.edit().putString(KEY_THEME_MODE, mode).apply()
+    }
+
+    fun getProfileName(): String = preferences.getString(KEY_PROFILE_NAME, "").orEmpty()
+
+    fun setProfileName(name: String) {
+        preferences.edit().putString(KEY_PROFILE_NAME, name).apply()
+    }
+
+    // the key saved in Settings; never logged
+    fun getGeminiApiKey(): String = preferences.getString(KEY_GEMINI_API_KEY, "").orEmpty()
+
+    fun setGeminiApiKey(key: String) {
+        preferences.edit().putString(KEY_GEMINI_API_KEY, key).apply()
+    }
+
+    fun isSmsCaptureOn(): Boolean = preferences.getBoolean(KEY_SMS_CAPTURE_ON, true)
+
+    fun setSmsCaptureOn(isOn: Boolean) {
+        preferences.edit().putBoolean(KEY_SMS_CAPTURE_ON, isOn).apply()
+    }
+
+    // copied, because the set getStringSet returns must never be modified
+    fun getDisabledBankIds(): Set<String> =
+        preferences.getStringSet(KEY_DISABLED_BANK_IDS, emptySet())?.toSet() ?: emptySet()
+
+    fun setDisabledBankIds(ids: Set<String>) {
+        preferences.edit().putStringSet(KEY_DISABLED_BANK_IDS, ids.toSet()).apply()
+    }
+
+    // Delete all data: everything goes except the theme and the saved key, which are settings, not data
+    fun clearForReset() {
+        // Step 1: keep what survives; bankSetVersion too, or the next launch would re-read a second time
+        val themeMode = getThemeMode()
+        val apiKey = getGeminiApiKey()
+        val bankSetVersion = getBankSetVersion()
+        // Step 2: everything else goes, including the read mark and backfill done, so the inbox is read from scratch
+        preferences.edit().clear().commit()
+        // Step 3: put the kept values back
+        preferences.edit()
+            .putString(KEY_THEME_MODE, themeMode)
+            .putString(KEY_GEMINI_API_KEY, apiKey)
+            .putInt(KEY_BANK_SET_VERSION, bankSetVersion)
+            .commit()
     }
 
     // a lifetime tally, never reset: a sudden rise is the warning that a bank format changed

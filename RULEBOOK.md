@@ -37,7 +37,8 @@ stores everything on the phone, and learns from the user's corrections.
 - Last-known device location is SAVED with every transaction. It is NOT sent to Gemini in v1.
 - Offline queue + WorkManager stays exactly as described in IMPLEMENTATION.md.
 - Money is paise in a Long. Always.
-- Gemini API key comes from a gitignored `secrets.properties` via BuildConfig.
+- Gemini API key: a key saved in Settings (AppPrefs, plain SharedPreferences, never logged) wins; else the gitignored
+  `secrets.properties` value via BuildConfig.
 
 ## 3. Structure
 

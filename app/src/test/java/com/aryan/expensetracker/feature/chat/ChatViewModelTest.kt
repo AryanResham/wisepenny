@@ -62,7 +62,7 @@ class ChatViewModelTest {
         val deps = ChatDeps(
             AskSession(agent, tools, chatDao, clock), NoteParser(client), logger, chatDao, transactionDao, editor,
         )
-        return ChatViewModel(deps, hasApiKey, clock)
+        return ChatViewModel(deps, { hasApiKey }, clock)
     }
 
     private fun seedTwoRows() {

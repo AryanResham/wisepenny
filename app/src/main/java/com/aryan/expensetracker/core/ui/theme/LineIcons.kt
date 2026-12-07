@@ -15,6 +15,14 @@ object LineIcons {
     val ListBullets: ImageVector =
         strokeIcon("ListBullets", "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01", 1.8f)
     val Chat: ImageVector = strokeIcon("Chat", "M4 5h16v11H9l-5 4z", 1.8f)
+    // a body ring r=7, a hub r=2.5 and eight teeth from r=7 to r=9.5
+    val Gear: ImageVector = strokeIcon(
+        "Gear",
+        "M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0M14.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0" +
+            "M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5" +
+            "M5.3 5.3l1.75 1.75M16.95 16.95l1.75 1.75M5.3 18.7l1.75-1.75M16.95 7.05l1.75-1.75",
+        1.8f,
+    )
     // stands in for initials when the payee is a handle like Q30103640@YBL
     val Payee: ImageVector = strokeIcon("Payee", "M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0M5 20c0-3.5 3-6 7-6s7 2.5 7 6", 1.8f)
     val Pencil: ImageVector = strokeIcon("Pencil", "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4", 2f)

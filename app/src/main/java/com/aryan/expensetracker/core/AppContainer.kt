@@ -11,6 +11,7 @@ import com.aryan.expensetracker.core.db.AppDatabase
 import com.aryan.expensetracker.core.db.MIGRATION_2_3
 import com.aryan.expensetracker.core.llm.AgentTools
 import com.aryan.expensetracker.core.llm.GeminiAgent
+import com.aryan.expensetracker.core.llm.ApiKeySource
 import com.aryan.expensetracker.core.llm.GeminiClient
 import com.aryan.expensetracker.core.llm.LlmClient
 import com.aryan.expensetracker.core.location.LocationProvider
@@ -29,6 +30,7 @@ import com.aryan.expensetracker.feature.chat.QuickLogger
 import com.aryan.expensetracker.feature.chat.ReplyApplier
 import com.aryan.expensetracker.feature.chat.ReplyParser
 import com.aryan.expensetracker.feature.recurring.RecurringChargeDao
+import com.aryan.expensetracker.feature.settings.DataReset
 import com.aryan.expensetracker.feature.tags.TagSummaryDao
 import com.aryan.expensetracker.feature.transactions.CaptureMark
 import com.aryan.expensetracker.feature.transactions.LogLink
@@ -38,6 +40,10 @@ import com.aryan.expensetracker.pipeline.SnapshotBalanceRecorder
 import com.aryan.expensetracker.pipeline.MessagePipeline
 import com.aryan.expensetracker.pipeline.capture.BalanceScan
 import com.aryan.expensetracker.pipeline.capture.BankMessageFilter
+import com.aryan.expensetracker.pipeline.capture.BankTracking
+import com.aryan.expensetracker.pipeline.capture.InboxBankCounter
+import com.aryan.expensetracker.pipeline.capture.InboxCatchUpScheduler
+import com.aryan.expensetracker.pipeline.capture.InboxRestart
 import com.aryan.expensetracker.pipeline.capture.InboxBalanceScan
 import com.aryan.expensetracker.pipeline.capture.InboxReader
 import com.aryan.expensetracker.pipeline.capture.InboxTimeFix
@@ -106,7 +112,17 @@ class AppContainer(context: Context) {
     // "Tag them" on the tag summary hands its month to the Log through this
     val logLink: LogLink = LogLink()
 
-    val bankMessageFilter: BankMessageFilter = BankMessageFilter()
+    // read per message, so the Settings switches apply to the very next sms
+    val bankMessageFilter: BankMessageFilter =
+        BankMessageFilter { BankTracking(appPrefs.isSmsCaptureOn(), appPrefs.getDisabledBankIds()) }
+    val bankCounter: InboxBankCounter = InboxBankCounter(context.applicationContext)
+
+    // re-read from the start: backfill not done + REPLACE, so a running catch-up cannot swallow the request
+    val inboxRestart: InboxRestart = InboxRestart {
+        appPrefs.setBackfillDone(false)
+        InboxCatchUpScheduler.enqueueFresh(context.applicationContext)
+    }
+    val dataReset: DataReset = DataReset(context.applicationContext, database, appPrefs, balanceReminder)
 
     val locationProvider: LocationProvider = LocationProvider(context.applicationContext)
 
@@ -123,7 +139,10 @@ class AppContainer(context: Context) {
     // one-time repair of old sms rows saved at midnight; the inbox holds their real arrival time
     val inboxTimeFix: InboxTimeFix = InboxTimeFix(context.applicationContext, transactionDao, appPrefs)
 
-    val llmClient: LlmClient = GeminiClient(httpClient, appPrefs, BuildConfig.GEMINI_API_KEY, json)
+    // a key saved in Settings wins over the build's; read at call time, so a new key needs no restart
+    private val apiKeySource: ApiKeySource =
+        ApiKeySource { appPrefs.getGeminiApiKey().ifBlank { BuildConfig.GEMINI_API_KEY } }
+    val llmClient: LlmClient = GeminiClient(httpClient, appPrefs, apiKeySource, json)
 
     private val templatesText: String = readTemplatesAsset(context)
     private val templates: List<MessageTemplate> = loadTemplates(templatesText, json)
@@ -170,7 +189,7 @@ class AppContainer(context: Context) {
     // chat: the agent drives the tool loop, AgentTools runs the queries and the confirmed write
     val agentTools: AgentTools = AgentTools(transactionDao, payeeRuleDao, json)
     val geminiAgent: GeminiAgent = GeminiAgent(llmClient, json)
-    val hasGeminiKey: Boolean = BuildConfig.GEMINI_API_KEY.isNotBlank()
+    fun hasGeminiKey(): Boolean = apiKeySource.currentKey().isNotBlank()
 
     val messagePipeline: MessagePipeline = MessagePipeline(
         transactionDao,

@@ -29,6 +29,7 @@ class InboxCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
             return Result.success()
         }
         val container = (applicationContext as ExpenseTrackerApp).container
+        if (!container.appPrefs.isSmsCaptureOn()) return Result.success() // off: the mark stays, so on reads it all
         val result = container.inboxReader.catchUp()
         if (result is AppResult.Failure) return Result.retry() // the reader logged it; repeats are dropped by hash
         container.inboxTimeFix.run()

@@ -337,6 +337,12 @@ object AppConfig {
     const val THEME_LIGHT: String = "LIGHT"
     const val THEME_DARK: String = "DARK"
 
+    // the settings screen: a profile name is cut to this; a saved key shows only its last few characters
+    const val PROFILE_NAME_MAX_CHARS: Int = 30
+    const val PROFILE_FALLBACK_NAME: String = "You"
+    const val API_KEY_VISIBLE_TAIL: Int = 4
+    const val API_KEY_MASK: String = "••••"
+
     const val DATABASE_NAME: String = "expense-tracker.db"
     const val DATABASE_VERSION: Int = 3
     const val PREFS_NAME: String = "expense-tracker-prefs"

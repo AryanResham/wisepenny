@@ -22,10 +22,15 @@ private val JSON_MEDIA_TYPE = "application/json".toMediaType()
 private const val HTTP_TOO_MANY_REQUESTS = 429
 private const val HTTP_UNAVAILABLE = 503
 
+// where the key comes from at call time: the one saved in Settings, else the build's; never cached, never logged
+fun interface ApiKeySource {
+    fun currentKey(): String
+}
+
 class GeminiClient(
     private val httpClient: OkHttpClient,
     private val appPrefs: AppPrefs,
-    private val apiKey: String,
+    private val apiKeySource: ApiKeySource,
     private val json: Json,
 ) : LlmClient {
 
@@ -54,7 +59,8 @@ class GeminiClient(
     // the one gate every call goes through: key, daily cap, pacing, then one POST
     private suspend fun post(payload: String): AppResult<String> {
         // every failure below leaves as a reason; the caller is the one place that logs it
-        // Step 1: a missing secrets.properties must degrade, never crash
+        // Step 1: no saved key and no secrets.properties must degrade, never crash
+        val apiKey = apiKeySource.currentKey()
         if (apiKey.isBlank()) return AppResult.Failure(AppConfig.LLM_REASON_NO_KEY)
 
         // Step 2: a stuck queue must not burn the whole quota in one afternoon
@@ -65,7 +71,7 @@ class GeminiClient(
 
         // Step 4: one POST, key in a header
         try {
-            httpClient.newCall(buildRequest(payload)).execute().use { response ->
+            httpClient.newCall(buildRequest(payload, apiKey)).execute().use { response ->
                 countCall()
                 if (isThrottled(response.code)) return AppResult.Failure(AppConfig.LLM_REASON_RATE_LIMITED)
                 if (!response.isSuccessful) return AppResult.Failure("http ${response.code}")
@@ -107,7 +113,7 @@ class GeminiClient(
 
     private fun today(): String = LocalDate.now(ZoneId.of(AppConfig.BANK_TIME_ZONE)).toString()
 
-    private fun buildRequest(payload: String): Request = Request.Builder()
+    private fun buildRequest(payload: String, apiKey: String): Request = Request.Builder()
         .url(AppConfig.GEMINI_ENDPOINT.format(AppConfig.GEMINI_MODEL))
         .addHeader("x-goog-api-key", apiKey)
         .post(payload.toRequestBody(JSON_MEDIA_TYPE))

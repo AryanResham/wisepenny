@@ -35,4 +35,12 @@ object MessageProcessingScheduler {
             Log.e(TAG, "could not enqueue processing work: ${error.javaClass.simpleName}")
         }
     }
+
+    fun cancel(context: Context) {
+        try {
+            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
+        } catch (error: Exception) {
+            Log.e(TAG, "could not cancel processing work: ${error.javaClass.simpleName}")
+        }
+    }
 }

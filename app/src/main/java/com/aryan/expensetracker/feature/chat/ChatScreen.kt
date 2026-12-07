@@ -101,7 +101,7 @@ private fun rememberChatViewModel(): ChatViewModel {
                     askSession, container.noteParser, container.quickLogger, container.chatDao,
                     container.transactionDao, replyEditor,
                 )
-                ChatViewModel(deps, container.hasGeminiKey)
+                ChatViewModel(deps, { container.hasGeminiKey() })
             }
         }
     )

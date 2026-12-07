@@ -21,6 +21,8 @@ class SmsReceiver : BroadcastReceiver() {
     // hands every incoming sms to MessageCapture, which owns all the filtering
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        // capture off stops here, before the read mark can move past what arrives meanwhile
+        if (!(context.applicationContext as ExpenseTrackerApp).container.appPrefs.isSmsCaptureOn()) return
 
         val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (parts == null || parts.isEmpty()) return
