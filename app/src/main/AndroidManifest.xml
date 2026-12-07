@@ -15,7 +15,9 @@
     <application
         android:name=".core.ExpenseTrackerApp"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="Expense Tracker"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.ExpenseTracker"
         tools:ignore="HardcodedText">

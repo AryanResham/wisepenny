@@ -2,4 +2,8 @@
 <resources>
     <!-- DesignTokens.BACKGROUND: the window shows this before compose draws its first frame -->
     <color name="window_background">#FAFBF5</color>
+    <!-- launcher icon, the same in both themes: DesignTokens.PRIMARY, SOFT_FILL and ACCENT_LINE -->
+    <color name="ic_launcher_background">#52694B</color>
+    <color name="icon_pig">#EDF1D6</color>
+    <color name="icon_coin">#9DC08B</color>
 </resources>
