@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.aryan.expensetracker.core.config.AppConfig
 import java.util.concurrent.TimeUnit
@@ -25,15 +26,20 @@ object MessageProcessingScheduler {
                 )
                 .build()
 
-            // KEEP, not APPEND: one run drains the whole queue, so a second request would add nothing
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                UNIQUE_WORK_NAME,
-                ExistingWorkPolicy.KEEP,
-                request,
-            )
+            val workManager = WorkManager.getInstance(context)
+            workManager.enqueueUniqueWork(UNIQUE_WORK_NAME, policyFor(workManager), request)
         } catch (error: Exception) {
             Log.e(TAG, "could not enqueue processing work: ${error.javaClass.simpleName}")
         }
+    }
+
+    // a run sitting out a retry backoff (hours after repeated failures) is replaced so new sms go now;
+    // a running drain is never cancelled, a follow-up is chained instead to catch sms that landed mid-run
+    // blocks on a quick WorkManager db read; every caller is already off the main thread
+    private fun policyFor(workManager: WorkManager): ExistingWorkPolicy {
+        val infos = workManager.getWorkInfosForUniqueWork(UNIQUE_WORK_NAME).get()
+        val isRunning = infos.any { it.state == WorkInfo.State.RUNNING }
+        return if (isRunning) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
     }
 
     fun cancel(context: Context) {
