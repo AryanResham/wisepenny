@@ -1,7 +1,9 @@
 package com.aryan.expensetracker.core.nav
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import android.os.SystemClock
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -55,6 +57,22 @@ object Routes {
 private const val TAG_SUMMARY_LABEL: String = "Tag summary"
 private const val RECURRING_LABEL: String = "Recurring charges"
 
+private const val SCREEN_FADE_MS: Int = 180
+// a little past the fade, so a tab switch never starts while the last one is still fading
+private const val TAB_TAP_GAP_MS: Long = SCREEN_FADE_MS + 70L
+
+// drops tab taps that land mid-fade; switching again mid-fade crashed on a destroyed screen's view model
+private class TabTapGate {
+    private var lastAt: Long = 0L
+
+    fun allow(): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastAt < TAB_TAP_GAP_MS) return false
+        lastAt = now
+        return true
+    }
+}
+
 // screens pushed over a tab carry their own back arrow, so no tabs show under them
 private val ROUTES_WITHOUT_TABS: Set<String> = setOf(
     Routes.ONBOARDING, Routes.TRANSACTION_DETAIL, Routes.TAG_SUMMARY, Routes.RECURRING, Routes.BALANCES, Routes.BANKS,
@@ -69,12 +87,13 @@ fun AppNavHost() {
     val startRoute = remember { if (hasRequiredPermissions(context)) Routes.TRANSACTIONS else Routes.ONBOARDING }
     // the first frame has no back stack entry yet, so the start route stands in for it
     val currentRoute = backStackEntry?.destination?.route ?: startRoute
+    val tabGate = remember { TabTapGate() }
 
     Scaffold(
         bottomBar = {
             // no tabs during onboarding (they would skip the permission grant) or on a transaction, which has its own bar
             if (currentRoute !in ROUTES_WITHOUT_TABS) {
-                AppBottomBar(currentRoute) { route -> navigateToTab(navController, route) }
+                AppBottomBar(currentRoute) { route -> if (tabGate.allow()) navigateToTab(navController, route) }
             }
         }
     ) { padding ->
@@ -82,11 +101,11 @@ fun AppNavHost() {
             navController = navController,
             startDestination = startRoute,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-            // no crossfade: a fast tab tap mid-fade crashed reading a destroyed screen's view model
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None },
+            // short crossfade; tab taps during it are dropped by tabGate below
+            enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+            exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+            popEnterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+            popExitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
         ) {
             composable(Routes.TRANSACTIONS) {
                 TransactionsScreen(
