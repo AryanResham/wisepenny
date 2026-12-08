@@ -19,6 +19,12 @@ class ReplyRecordTest {
     )
 
     @Test
+    fun `a description reads as one line under the reply`() {
+        val line = replySummaryOf(listOf(ItemEdit.SetDescription(0, "Sandwich, EatClub")), listOf(item(52_200L)))
+        assertEquals("₹522 is now Sandwich, EatClub.", line)
+    }
+
+    @Test
     fun `a snapshot gives back the same item`() {
         val full = ChatItemEntity(
             id = 7, messageId = 3, position = 2, resolution = AppConfig.RESOLUTION_MATCHED, transactionId = 9,

@@ -162,8 +162,15 @@ class NoteWriter(
             occurredAt = before.occurredAt,
             amountPaise = before.amountPaise,
             yourSharePaise = before.yourSharePaise,
+            description = if (before.hasDescription) before.description else row.description,
         )
         transactionDao.update(restored)
+    }
+
+    // a reply's new words go onto the row the item owns; a row another note holds is left alone
+    suspend fun setRowDescription(item: ChatItemEntity) {
+        val row = ownedRow(item) ?: return
+        transactionDao.update(row.copy(description = item.description))
     }
 
     // the item looked at afresh on its day (the caller has set itemDate); a skip stays a skip, a cash or bank choice stands

@@ -72,13 +72,14 @@ object GeminiSchemas {
           "items": {
             "type": "object",
             "properties": {
-              "action": { "type": "string", "enum": ["MOVE", "MOVE_ANY", "SET_AMOUNT", "REMOVE", "ADD", "SET_SHARE"] },
+              "action": { "type": "string", "enum": ["MOVE", "MOVE_ANY", "SET_AMOUNT", "REMOVE", "ADD", "SET_SHARE", "SET_DESCRIPTION"] },
               "index":  { "type": "integer", "nullable": true },
               "date":   { "type": "string", "nullable": true },
               "time":   { "type": "string", "nullable": true },
               "amount": { "type": "string", "nullable": true },
               "share":  { "type": "string", "nullable": true },
               "dates":  { "type": "array", "items": { "type": "string" }, "nullable": true },
+              "description": { "type": "string", "nullable": true },
               "item":   $NULLABLE_NOTE_ITEM
             },
             "required": ["action"]

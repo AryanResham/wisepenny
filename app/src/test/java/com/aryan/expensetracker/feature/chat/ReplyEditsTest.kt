@@ -105,6 +105,16 @@ class ReplyEditsTest {
     }
 
     @Test
+    fun `a description is trimmed and cut, and a blank one does not read`() {
+        val set = plan(RawEdit("SET_DESCRIPTION", 0, description = "  Sandwich, EatClub ")) as ReplyPlan.Edits
+        assertEquals(ItemEdit.SetDescription(0, "Sandwich, EatClub"), set.edits[0])
+        val long = plan(RawEdit("SET_DESCRIPTION", 0, description = "x".repeat(200))) as ReplyPlan.Edits
+        assertEquals(AppConfig.NOTE_DESCRIPTION_MAX_CHARS, (long.edits[0] as ItemEdit.SetDescription).description.length)
+        assertEquals(ReplyPlan.Unreadable, plan(RawEdit("SET_DESCRIPTION", 0, description = " ")))
+        assertEquals(ReplyPlan.Unreadable, plan(RawEdit("SET_DESCRIPTION", 5, description = "Chai")))
+    }
+
+    @Test
     fun `an added item must read`() {
         val item = ParsedItem(amount = "40", description = "Chai", direction = "debit")
         val ok = plan(RawEdit("ADD", item = item)) as ReplyPlan.Edits

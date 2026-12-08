@@ -85,6 +85,8 @@ Edits, each refers to an item by its index:
 - SET_AMOUNT: index and the right amount in rupees, plain digits.
 - REMOVE: index, when the reply says that entry did not happen or is counted twice.
 - SET_SHARE: index and the user's own part in rupees, or null to clear it.
+- SET_DESCRIPTION: index and description, a short plain label for what the entry was, written from the
+  reply ("sandwich and garlic bread from eatclub" becomes "Sandwich and garlic bread, EatClub").
 - ADD: item, a new amount the reply mentions that is not in ITEMS, with the same fields as a note item
   (amount, description, category one of ${AppConfig.TAGS.joinToString(", ")} or null, method_hint "cash" or
   null, approx, your_share, direction "debit" or "credit", date).
@@ -94,6 +96,8 @@ Rules:
 - When the reply lists as many days or amounts as ITEMS has lines, they go to the items in item order:
   "1st and 2nd dec" for two items is MOVE index 0 to the 1st and MOVE index 1 to the 2nd.
 - When the reply lists days but not which item goes where, do not ask: give each item it covers a MOVE_ANY.
+- A reply that only says what was bought or where, with no new amount or day, is SET_DESCRIPTION. With one
+  item it is that item; with several, the item it fits best. Never ADD for it and never ask about it.
 - Otherwise apply your single most likely reading. The user can undo it.
 - Use ask_user only when no reasonable reading exists, such as "the other day", or no day and no amount at all.
   Never ask to confirm something you already worked out; return the edits with ask_user null.

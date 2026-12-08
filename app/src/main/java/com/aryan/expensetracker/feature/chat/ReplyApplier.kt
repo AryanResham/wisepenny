@@ -55,7 +55,7 @@ class ReplyApplier(
         val rowsBefore = mutableListOf<RowBefore>()
         for (index in touched) {
             val row = noteWriter.ownedRow(shown[index]) ?: continue
-            rowsBefore.add(RowBefore(row.id, row.occurredAt, row.amountPaise, row.yourSharePaise))
+            rowsBefore.add(RowBefore(row.id, row.occurredAt, row.amountPaise, row.yourSharePaise, row.description, true))
         }
         val nextPosition = (items.maxOfOrNull { it.position } ?: -1) + 1
         val context = EditContext(target, ref, shown, nextPosition)
@@ -85,6 +85,7 @@ class ReplyApplier(
             if (edit is ItemEdit.MoveAny) indexes.add(edit.index)
             if (edit is ItemEdit.SetAmount) indexes.add(edit.index)
             if (edit is ItemEdit.SetShare) indexes.add(edit.index)
+            if (edit is ItemEdit.SetDescription) indexes.add(edit.index)
             if (edit is ItemEdit.Remove) indexes.add(edit.index)
         }
         return indexes.toList()
@@ -102,6 +103,7 @@ class ReplyApplier(
             is ItemEdit.MoveAny -> moveToAnyDay(item, edit, context)
             is ItemEdit.SetAmount -> setAmount(item, edit, context)
             is ItemEdit.SetShare -> setShare(item, edit)
+            is ItemEdit.SetDescription -> setDescription(item, edit)
             else -> removeItem(item)
         }
         trackMatch(changed, context.matchedIds)
@@ -156,6 +158,13 @@ class ReplyApplier(
             return changed
         }
         return noteWriter.syncEntry(changed)
+    }
+
+    // the item and the row it owns (sms, cash or bank) take the new words; nothing is matched again
+    private suspend fun setDescription(item: ChatItemEntity, edit: ItemEdit.SetDescription): ChatItemEntity {
+        val changed = item.copy(description = edit.description)
+        noteWriter.setRowDescription(changed)
+        return changed
     }
 
     private suspend fun removeItem(item: ChatItemEntity): ChatItemEntity {

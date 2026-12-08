@@ -13,6 +13,7 @@ private const val ACTION_SET_AMOUNT = "SET_AMOUNT"
 private const val ACTION_REMOVE = "REMOVE"
 private const val ACTION_ADD = "ADD"
 private const val ACTION_SET_SHARE = "SET_SHARE"
+private const val ACTION_SET_DESCRIPTION = "SET_DESCRIPTION"
 
 const val REPLY_UNREADABLE_LINE: String = "Could not read that reply. Nothing was changed."
 
@@ -33,6 +34,7 @@ data class RawEdit(
     val share: String? = null,
     val item: ParsedItem? = null,
     val dates: List<String>? = null,
+    val description: String? = null,
 )
 
 // one checked edit; index is the item's place in the summary list the model was shown
@@ -43,6 +45,7 @@ sealed interface ItemEdit {
     data class Remove(val index: Int) : ItemEdit
     data class Add(val item: NoteItem) : ItemEdit
     data class SetShare(val index: Int, val sharePaise: Long?) : ItemEdit
+    data class SetDescription(val index: Int, val description: String) : ItemEdit
 }
 
 sealed interface ReplyPlan {
@@ -81,6 +84,7 @@ private fun checkEdit(raw: RawEdit, check: ReplyCheck): ItemEdit? {
     if (raw.action == ACTION_SET_AMOUNT) return checkSetAmount(raw, index)
     if (raw.action == ACTION_REMOVE) return ItemEdit.Remove(index)
     if (raw.action == ACTION_SET_SHARE) return checkSetShare(raw, index, check)
+    if (raw.action == ACTION_SET_DESCRIPTION) return checkSetDescription(raw, index)
     return null
 }
 
@@ -118,6 +122,13 @@ private fun checkSetShare(raw: RawEdit, index: Int, check: ReplyCheck): ItemEdit
     val paise = parseNoteAmount(shareText) ?: return null
     if (paise >= check.itemAmounts[index]) return null
     return ItemEdit.SetShare(index, paise)
+}
+
+// what the entry was ("sandwich and garlic bread from eatclub"); blank says nothing, so it does not read
+private fun checkSetDescription(raw: RawEdit, index: Int): ItemEdit? {
+    val text = raw.description?.trim().orEmpty()
+    if (text.isEmpty()) return null
+    return ItemEdit.SetDescription(index, text.take(AppConfig.NOTE_DESCRIPTION_MAX_CHARS))
 }
 
 private fun checkAdd(raw: RawEdit, check: ReplyCheck): ItemEdit? {
@@ -158,6 +169,7 @@ internal fun indexOfEdit(edit: ItemEdit): Int = when (edit) {
     is ItemEdit.MoveAny -> edit.index
     is ItemEdit.SetAmount -> edit.index
     is ItemEdit.SetShare -> edit.index
+    is ItemEdit.SetDescription -> edit.index
     is ItemEdit.Remove -> edit.index
     is ItemEdit.Add -> -1
 }

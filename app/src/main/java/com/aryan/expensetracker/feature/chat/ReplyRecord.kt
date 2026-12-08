@@ -77,7 +77,15 @@ fun itemOf(snapshot: ItemSnapshot): ChatItemEntity = ChatItemEntity(
 
 // the fields a reply may change on a row the note owns, as they were before
 @Serializable
-data class RowBefore(val transactionId: Long, val occurredAt: Long, val amountPaise: Long, val yourSharePaise: Long?)
+data class RowBefore(
+    val transactionId: Long,
+    val occurredAt: Long,
+    val amountPaise: Long,
+    val yourSharePaise: Long?,
+    val description: String? = null,
+    // false on records saved before descriptions were kept, so their Undo leaves the row's words alone
+    val hasDescription: Boolean = false,
+)
 
 // what a read reply left behind: the line shown under it, and what Undo needs
 @Serializable
@@ -105,6 +113,7 @@ private fun sentenceOf(edit: ItemEdit, itemsBefore: List<ChatItemEntity>): Strin
         return "Changed ${amountOf(itemsBefore, edit.index)} to ${formatRupees(edit.amountPaise)}."
     }
     if (edit is ItemEdit.Remove) return "Removed ${amountOf(itemsBefore, edit.index)}."
+    if (edit is ItemEdit.SetDescription) return "${amountOf(itemsBefore, edit.index)} is now ${edit.description}."
     val share = edit as ItemEdit.SetShare
     val sharePaise = share.sharePaise ?: return "Cleared your share of ${amountOf(itemsBefore, share.index)}."
     return "Your share of ${amountOf(itemsBefore, share.index)} is now ${formatRupees(sharePaise)}."
