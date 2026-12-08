@@ -76,7 +76,7 @@ class AskSession(
                     saveReply(questionId, action.text)
                     return
                 }
-                is AgentStep.Find -> runFind(questionId, action.arguments)
+                is AgentStep.Find -> runFind(questionId, action)
                 is AgentStep.Propose -> {
                     showProposal(questionId, action)
                     return
@@ -87,9 +87,10 @@ class AskSession(
     }
 
     // the search runs here on the device; only the rows it returns go back to the model
-    private suspend fun runFind(questionId: Long, arguments: JsonObject) {
+    private suspend fun runFind(questionId: Long, action: AgentStep.Find) {
+        val arguments = action.arguments
         append(questionId, ChatMessage.ToolRun(nextLineId(), describeFind(arguments)))
-        turns.add(agent.modelCallTurn(TOOL_FIND_TRANSACTIONS, arguments))
+        turns.add(agent.modelCallTurn(action.callPart))
         val result = try {
             tools.findTransactions(arguments)
         } catch (error: Exception) {
@@ -101,7 +102,7 @@ class AskSession(
 
     // proposeTags writes nothing: it becomes a card, and only the confirm tap reaches the database
     private suspend fun showProposal(questionId: Long, action: AgentStep.Propose) {
-        turns.add(agent.modelCallTurn(TOOL_PROPOSE_TAGS, action.arguments))
+        turns.add(agent.modelCallTurn(action.callPart))
         val rows = try {
             tools.rowsFor(action.ids)
         } catch (error: Exception) {

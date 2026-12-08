@@ -24,12 +24,14 @@ data class AgentTurn(val role: String, val parts: JsonArray, val isQuestion: Boo
 // what the model wanted after one turn: an answer, a search, or a proposal for the user to approve
 sealed interface AgentStep {
     data class Reply(val text: String) : AgentStep
-    data class Find(val arguments: JsonObject) : AgentStep
+    // callPart is the model's functionCall part exactly as sent, thought signature included
+    data class Find(val arguments: JsonObject, val callPart: JsonObject) : AgentStep
     data class Propose(
         val ids: List<Long>,
         val tag: String,
         val description: String?,
         val arguments: JsonObject,
+        val callPart: JsonObject,
     ) : AgentStep
 }
 
@@ -64,18 +66,9 @@ class GeminiAgent(
     fun userTurn(text: String): AgentTurn =
         AgentTurn(ROLE_USER, buildJsonArray { add(buildJsonObject { put("text", text) }) }, true)
 
-    // the call is echoed back as a model turn, or the model has no record of what it asked for
-    fun modelCallTurn(name: String, arguments: JsonObject): AgentTurn = AgentTurn(
-        ROLE_MODEL,
-        buildJsonArray {
-            add(buildJsonObject {
-                putJsonObject("functionCall") {
-                    put("name", name)
-                    put("args", arguments)
-                }
-            })
-        },
-    )
+    // the call is echoed back untouched; gemini 3 answers 400 if its thought signature is dropped
+    fun modelCallTurn(callPart: JsonObject): AgentTurn =
+        AgentTurn(ROLE_MODEL, buildJsonArray { add(callPart) })
 
     // the reply joins the transcript as a model turn, or a follow-up has no answer to refer back to
     fun modelReplyTurn(text: String): AgentTurn =
@@ -130,7 +123,7 @@ Rules you follow without exception.
 
             for (part in parts) {
                 val call = part.jsonObject["functionCall"]?.jsonObject ?: continue
-                return toToolStep(call)
+                return toToolStep(call, part.jsonObject)
             }
 
             val text = parts.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }
@@ -143,17 +136,17 @@ Rules you follow without exception.
         }
     }
 
-    private fun toToolStep(call: JsonObject): AppResult<AgentStep> {
+    private fun toToolStep(call: JsonObject, callPart: JsonObject): AppResult<AgentStep> {
         val name = call["name"]?.jsonPrimitive?.content ?: return AppResult.Failure("call without a name")
         val arguments = call["args"]?.jsonObject ?: JsonObject(emptyMap())
-        if (name == TOOL_FIND_TRANSACTIONS) return AppResult.Success(AgentStep.Find(arguments))
+        if (name == TOOL_FIND_TRANSACTIONS) return AppResult.Success(AgentStep.Find(arguments, callPart))
         if (name != TOOL_PROPOSE_TAGS) return AppResult.Failure("unknown tool")
 
         val ids = readIds(arguments, "ids")
         if (ids.isEmpty()) return AppResult.Failure("proposal without ids")
         val tag = matchKnownTag(readText(arguments, "tag")) ?: return AppResult.Failure("unknown tag")
         return AppResult.Success(
-            AgentStep.Propose(ids, tag, readText(arguments, "description"), arguments)
+            AgentStep.Propose(ids, tag, readText(arguments, "description"), arguments, callPart)
         )
     }
 
