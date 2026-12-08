@@ -144,7 +144,7 @@ class NoteCardTextTest {
         assertEquals("2 bank SMS match Paan (₹160). Which one was it?", ask.text)
         assertEquals(listOf(7L, 8L, null), ask.choices.map { it.candidateId })
         assertEquals("Skip", ask.choices.last().label)
-        assertTrue(ask.choices[0].label.startsWith("UPI · ARPIT KUMAR · "))
+        assertTrue(ask.choices[0].label.startsWith("ARPIT KUMAR · ₹160 · "))
         assertFalse(ask.choices.any { it.isPrimary })
     }
 

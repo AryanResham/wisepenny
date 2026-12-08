@@ -152,10 +152,11 @@ fun askOf(input: CardInput): NoteAsk? {
 // "Tue, 1 Dec"
 fun formatNoteDay(day: LocalDate): String = day.format(NOTE_DAY_FORMATTER)
 
-// "UPI · ARPIT KUMAR · 7:05 PM"; the payee stays on the phone, this is UI text and never a model input
+// "ARPIT KUMAR · ₹162 · 7:05 PM"; name and amount tell close ones apart, the method never did
+// the payee stays on the phone, this is UI text and never a model input
 fun candidateLabelOf(row: TransactionEntity, zone: ZoneId): String {
     val payee = row.payeeRaw.take(AppConfig.CANDIDATE_PAYEE_MAX_CHARS)
-    return listOf(row.method ?: "SMS", payee, formatTimeOfDay(row.occurredAt, zone)).joinToString(DOT)
+    return listOf(payee, formatRupees(row.amountPaise), formatTimeOfDay(row.occurredAt, zone)).joinToString(DOT)
 }
 
 // every model failure becomes one plain line; the rest of the app is unaffected either way
