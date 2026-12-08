@@ -7,9 +7,11 @@ import androidx.work.WorkerParameters
 import com.aryan.expensetracker.core.ExpenseTrackerApp
 import com.aryan.expensetracker.core.config.AppConfig
 import com.aryan.expensetracker.core.db.entity.PendingMessageEntity
+import com.aryan.expensetracker.core.db.entity.ProcessedMessageEntity
 import com.aryan.expensetracker.core.db.entity.TransactionEntity
 import com.aryan.expensetracker.feature.transactions.TransactionDao
 import com.aryan.expensetracker.pipeline.capture.PendingMessageDao
+import com.aryan.expensetracker.pipeline.capture.ProcessedMessageDao
 
 private const val TAG = "MessageProcessingWorker"
 
@@ -38,6 +40,7 @@ class MessageProcessingWorker(
             val report = drainQueue(
                 container.pendingMessageDao,
                 container.transactionDao,
+                container.processedMessageDao,
                 container.messagePipeline,
             )
             // the one log line per run: counts only, and no reason repeated from the pipeline
@@ -58,6 +61,7 @@ class MessageProcessingWorker(
 suspend fun drainQueue(
     pendingMessageDao: PendingMessageDao,
     transactionDao: TransactionDao,
+    processedMessageDao: ProcessedMessageDao,
     messagePipeline: MessagePipeline,
 ): DrainReport {
     val queue = pendingMessageDao.getAll()
@@ -85,7 +89,8 @@ suspend fun drainQueue(
             }
             // the pipeline already logged why; here the message is only counted
             is PipelineOutcome.Failed -> {
-                if (retryLater(pendingMessageDao, transactionDao, message)) failed++ else gaveUp++
+                val keepTrying = retryLaterSafely(pendingMessageDao, transactionDao, processedMessageDao, message)
+                if (keepTrying) failed++ else gaveUp++
             }
         }
     }
@@ -105,10 +110,26 @@ private suspend fun outcomeFor(
     }
 }
 
+// one message's bookkeeping going wrong must never stop the messages queued behind it
+private suspend fun retryLaterSafely(
+    pendingMessageDao: PendingMessageDao,
+    transactionDao: TransactionDao,
+    processedMessageDao: ProcessedMessageDao,
+    message: PendingMessageEntity,
+): Boolean {
+    return try {
+        retryLater(pendingMessageDao, transactionDao, processedMessageDao, message)
+    } catch (error: Exception) {
+        Log.e(TAG, "message ${message.id} not retired: ${error.javaClass.simpleName}")
+        true
+    }
+}
+
 // true while the message is worth another run; out of attempts it becomes a review row, never a deletion
 private suspend fun retryLater(
     pendingMessageDao: PendingMessageDao,
     transactionDao: TransactionDao,
+    processedMessageDao: ProcessedMessageDao,
     message: PendingMessageEntity,
 ): Boolean {
     if (message.attemptCount < AppConfig.MAX_PROCESSING_ATTEMPTS) {
@@ -116,7 +137,11 @@ private suspend fun retryLater(
         return true
     }
 
-    transactionDao.insert(stubTransaction(message))
+    // a stub from an earlier give-up is reused; the mark stops the inbox reader queueing it again
+    val stubId = transactionDao.idByHash(message.messageHash) ?: transactionDao.insert(stubTransaction(message))
+    processedMessageDao.insert(
+        ProcessedMessageEntity(message.messageHash, AppConfig.PROCESSED_GAVE_UP, stubId, System.currentTimeMillis()),
+    )
     pendingMessageDao.delete(message)
     return false
 }

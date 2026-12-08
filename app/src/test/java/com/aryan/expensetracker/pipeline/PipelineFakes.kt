@@ -181,6 +181,8 @@ class FakeTransactionDao : TransactionDao {
         replaceWhere(listOf(id)) { it.copy(occurredAt = occurredAt) }
     }
 
+    override suspend fun idByHash(messageHash: String): Long? = rows.firstOrNull { it.messageHash == messageHash }?.id
+
     override suspend fun insert(transaction: TransactionEntity): Long {
         rows.add(transaction.copy(id = nextId))
         nextId++

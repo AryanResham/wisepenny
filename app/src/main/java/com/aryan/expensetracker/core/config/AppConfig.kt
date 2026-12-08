@@ -291,6 +291,7 @@ object AppConfig {
     const val PROCESSED_SAVED: String = "SAVED"
     const val PROCESSED_IGNORED: String = "IGNORED"
     const val PROCESSED_SUPERSEDED: String = "SUPERSEDED"
+    const val PROCESSED_GAVE_UP: String = "GAVE_UP"
 
     const val CURRENCY_SYMBOL: String = "₹"
     const val PAISE_PER_RUPEE: Int = 100

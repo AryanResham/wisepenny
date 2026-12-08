@@ -29,11 +29,12 @@ class MessageProcessingWorkerTest {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val transactionDao = FakeTransactionDao()
+    private val processedMessageDao = FakeProcessedMessageDao()
 
     private fun pipelineWith(client: FakeLlmClient, isOnline: Boolean): MessagePipeline =
         MessagePipeline(
             transactionDao,
-            FakeProcessedMessageDao(),
+            processedMessageDao,
             NetworkChecker { isOnline },
             NonTransactionFilter(),
             RegexExtractor(realTemplates()),
@@ -59,7 +60,7 @@ class MessageProcessingWorkerTest {
         val pendingMessageDao = FakePendingMessageDao(listOf(queued(attemptCount = 3)))
         val pipeline = pipelineWith(FakeLlmClient(AppResult.Success(A_MODEL_TRANSACTION)), isOnline = false)
 
-        val report = drainQueue(pendingMessageDao, transactionDao, pipeline)
+        val report = drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipeline)
 
         assertEquals(1, report.stillWaiting)
         assertEquals(3, pendingMessageDao.queue.single().attemptCount)
@@ -73,7 +74,7 @@ class MessageProcessingWorkerTest {
         val pendingMessageDao = FakePendingMessageDao(listOf(first, second))
         val client = FakeLlmClient(AppResult.Failure(AppConfig.LLM_REASON_RATE_LIMITED))
 
-        val report = drainQueue(pendingMessageDao, transactionDao, pipelineWith(client, isOnline = true))
+        val report = drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipelineWith(client, isOnline = true))
 
         assertEquals(2, report.waiting)
         assertEquals(1, client.extractionCalls)
@@ -93,7 +94,7 @@ class MessageProcessingWorkerTest {
         val pendingMessageDao = FakePendingMessageDao(listOf(first, readable, unreadable))
         val client = FakeLlmClient(AppResult.Failure(AppConfig.LLM_REASON_RATE_LIMITED))
 
-        val report = drainQueue(pendingMessageDao, transactionDao, pipelineWith(client, isOnline = true))
+        val report = drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipelineWith(client, isOnline = true))
 
         assertEquals(1, report.saved)
         assertEquals(2, report.waiting)
@@ -109,7 +110,7 @@ class MessageProcessingWorkerTest {
         val pendingMessageDao = FakePendingMessageDao(listOf(queued(attemptCount = 0)))
         val pipeline = pipelineWith(FakeLlmClient(AppResult.Failure("http 503")), isOnline = true)
 
-        val report = drainQueue(pendingMessageDao, transactionDao, pipeline)
+        val report = drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipeline)
 
         assertEquals(1, report.stillWaiting)
         assertEquals(1, pendingMessageDao.queue.single().attemptCount)
@@ -123,7 +124,7 @@ class MessageProcessingWorkerTest {
             FakePendingMessageDao(listOf(queued(attemptCount = AppConfig.MAX_PROCESSING_ATTEMPTS)))
         val pipeline = pipelineWith(FakeLlmClient(AppResult.Failure("http 503")), isOnline = true)
 
-        val report = drainQueue(pendingMessageDao, transactionDao, pipeline)
+        val report = drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipeline)
 
         assertEquals(0, report.stillWaiting)
         assertTrue(pendingMessageDao.queue.isEmpty())
@@ -133,12 +134,47 @@ class MessageProcessingWorkerTest {
         assertEquals(NO_TEMPLATE_FITS, stub.rawMessage)
     }
 
+    // the phone bug: a stub already written for this sms, and the same sms back in the queue out of attempts
+    @Test
+    fun aMessageThatAlreadyHasAStubRetiresWithoutBlockingTheOnesBehindIt() = runTest {
+        val stuck = queued(attemptCount = AppConfig.MAX_PROCESSING_ATTEMPTS)
+        val readable = queued(attemptCount = 0)
+            .copy(id = 2L, body = A_CARD_MESSAGE, messageHash = "hash-two", receivedAt = stuck.receivedAt + 1)
+        val pendingMessageDao = FakePendingMessageDao(listOf(stuck))
+        val pipeline = pipelineWith(FakeLlmClient(AppResult.Failure("http 503")), isOnline = true)
+        drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipeline)
+        assertTrue(pendingMessageDao.queue.isEmpty())
+        processedMessageDao.records.remove("hash-one") // an older build wrote the stub with no mark
+        pendingMessageDao.queue.addAll(listOf(stuck, readable))
+
+        val report = drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipeline)
+
+        assertEquals(1, report.gaveUp)
+        assertEquals(1, report.saved)
+        assertTrue(pendingMessageDao.queue.isEmpty())
+        assertEquals(1, transactionDao.rows.count { it.messageHash == "hash-one" })
+    }
+
+    // the mark is what keeps the inbox reader from queueing a given-up sms again
+    @Test
+    fun aGivenUpMessageIsMarkedSoItIsNeverQueuedAgain() = runTest {
+        val pendingMessageDao =
+            FakePendingMessageDao(listOf(queued(attemptCount = AppConfig.MAX_PROCESSING_ATTEMPTS)))
+        val pipeline = pipelineWith(FakeLlmClient(AppResult.Failure("http 503")), isOnline = true)
+
+        drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipeline)
+
+        val mark = processedMessageDao.records.getValue("hash-one")
+        assertEquals(AppConfig.PROCESSED_GAVE_UP, mark.outcome)
+        assertEquals(transactionDao.rows.single().id, mark.transactionId)
+    }
+
     @Test
     fun aSavedMessageLeavesTheQueue() = runTest {
         val pendingMessageDao = FakePendingMessageDao(listOf(queued(attemptCount = 0)))
         val client = FakeLlmClient(AppResult.Success(A_MODEL_TRANSACTION))
 
-        val report = drainQueue(pendingMessageDao, transactionDao, pipelineWith(client, isOnline = true))
+        val report = drainQueue(pendingMessageDao, transactionDao, processedMessageDao, pipelineWith(client, isOnline = true))
 
         assertEquals(0, report.stillWaiting)
         assertEquals(1, report.handled)

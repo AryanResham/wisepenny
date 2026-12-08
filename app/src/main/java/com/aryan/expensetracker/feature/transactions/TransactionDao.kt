@@ -126,6 +126,10 @@ interface TransactionDao {
     @Query("UPDATE transactions SET occurredAt = :occurredAt WHERE id = :id")
     suspend fun setOccurredAt(id: Long, occurredAt: Long)
 
+    // the row an sms already became, so a message that comes back is never written twice
+    @Query("SELECT id FROM transactions WHERE messageHash = :messageHash LIMIT 1")
+    suspend fun idByHash(messageHash: String): Long?
+
     @Insert
     suspend fun insert(transaction: TransactionEntity): Long
 
