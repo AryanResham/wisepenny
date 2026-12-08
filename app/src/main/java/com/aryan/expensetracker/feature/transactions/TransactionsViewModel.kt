@@ -84,7 +84,7 @@ class TransactionsViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // window, search and sheet go to sqlite as one query; a search still ignores a month window
+    // window, search and sheet go to sqlite as one query; a search stays inside the window
     val rows: StateFlow<List<TransactionEntity>> = combine(window, queryState, sheetFiltersState) { shownWindow, text, filters ->
         buildLogQuery(LogQueryInput(shownWindow, text, filters), ZoneId.systemDefault())
     }
@@ -99,7 +99,7 @@ class TransactionsViewModel(
     val filter: StateFlow<LogFilter> = combine(filterState, hasCash) { chip, cash -> effectiveFilter(chip, cash) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, LogFilter.ALL)
 
-    // the chip narrows whatever list is showing: the month, or search hits across every month
+    // the chip narrows whatever list is showing: the window, searched or not
     val visibleRows: StateFlow<List<TransactionEntity>> = combine(rows, filter) { shownRows, chip ->
         filterRows(shownRows, chip)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

@@ -63,15 +63,14 @@ fun windowBounds(window: LogWindow, zone: ZoneId): WindowBounds {
     )
 }
 
-// a search drops a month window to hunt across all months, but a custom range was picked on purpose and stays
+// a search stays inside the month or custom range being viewed; it never reaches into other months
 fun buildLogQuery(input: LogQueryInput, zone: ZoneId): LogQuery {
     val search = input.searchText.trim().ifEmpty { null }
-    val keepsWindow = search == null || input.window.customRange != null
-    val bounds = if (keepsWindow) windowBounds(input.window, zone) else null
+    val bounds = windowBounds(input.window, zone)
     val filters = input.filters
     return LogQuery(
-        fromMillis = bounds?.fromMillis,
-        toMillis = bounds?.toMillis,
+        fromMillis = bounds.fromMillis,
+        toMillis = bounds.toMillis,
         search = search?.let { escapeForLike(it) },
         type = filters.type,
         tags = filters.tags.sorted(),
