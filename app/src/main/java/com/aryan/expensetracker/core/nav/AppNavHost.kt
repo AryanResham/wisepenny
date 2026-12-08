@@ -1,5 +1,7 @@
 package com.aryan.expensetracker.core.nav
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -80,6 +82,11 @@ fun AppNavHost() {
             navController = navController,
             startDestination = startRoute,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            // no crossfade: a fast tab tap mid-fade crashed reading a destroyed screen's view model
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
         ) {
             composable(Routes.TRANSACTIONS) {
                 TransactionsScreen(
